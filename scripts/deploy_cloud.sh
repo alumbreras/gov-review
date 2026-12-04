@@ -158,7 +158,7 @@ image() {
 step_infra() {
   title "infra"
   run gcloud services enable run.googleapis.com sqladmin.googleapis.com secretmanager.googleapis.com \
-    artifactregistry.googleapis.com cloudbuild.googleapis.com iap.googleapis.com storage.googleapis.com \
+    artifactregistry.googleapis.com cloudbuild.googleapis.com iap.googleapis.com storage.googleapis.com cloudresourcemanager.googleapis.com \
     --project "$PROJECT"
   exists "the Artifact Registry repository" gcloud artifacts repositories describe "$REPOSITORY" \
       --location "$REGION" --project "$PROJECT" ||
