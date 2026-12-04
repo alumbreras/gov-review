@@ -6,7 +6,7 @@ __pycache__/
 web/data/
 
 # Not public yet: pending human review (see CLAUDE.md, «Verificación humana antes de publicar nada»)
-/contratos/
-/leyes/*
-!/leyes/RUBRICA.md
+/procurement/
+/laws/*
+!/laws/RUBRIC.md
 /.claude/

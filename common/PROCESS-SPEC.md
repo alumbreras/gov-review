@@ -53,7 +53,7 @@ pasos 7 a 9 y el esquema de cita. Es un borrador para revisar, no una decisión 
   acceso, se marcan «no verificado».
 
 ### 3. Cobertura y argumentos
-- **Entrada:** `hechos` y la lista curada de medios (`leyes/fuentes/medios.md`, con orientación).
+- **Entrada:** `hechos` y la lista curada de medios (`laws/fuentes/medios.md`, con orientación).
 - **Hace:** busca cobertura en los medios accesibles, extrae el argumento y el actor que lo sostiene, y lo
   etiqueta por posición (a favor, en contra, matiz) y por tipo (dato, opinión, institucional).
 - **Salida:** `argumentos[]` con `{posicion, argumento, medio, orientacion, tipo, url}`. Resumen propio, sin
@@ -69,10 +69,10 @@ pasos 7 a 9 y el esquema de cita. Es un borrador para revisar, no una decisión 
 - **Validación:** `leida_en_origen=false` si solo se vio por resumen de prensa. Eso baja la confianza.
 
 ### 5. Análisis de clase
-- **Entrada:** `hechos`, `argumentos`, `evidencia` y `leyes/RUBRICA.md`.
+- **Entrada:** `hechos`, `argumentos`, `evidencia` y `laws/RUBRIC.md`.
 - **Hace:** responde las seis preguntas de la sección C y construye C2 (filas por horizonte y escuela,
   rango, predicción guardada). Describe la medida sin nombrar al partido proponente.
-- **Hace también (capa 2, ver `leyes/RUBRICA.md` § C3):** lista dependencias de otras administraciones,
+- **Hace también (capa 2, ver `laws/RUBRIC.md` § C3):** lista dependencias de otras administraciones,
   reglamentos o financiación; salidas previsibles y si se advirtieron en la tramitación; resistencias; y el
   mapa de aplicación por territorio. Esta parte es sobre todo extracción con cita (puede ir en un paso
   aparte con un modelo pequeño); la calificación alta/media/baja la propone el modelo grande.

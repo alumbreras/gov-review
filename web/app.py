@@ -141,7 +141,7 @@ def review(id_: str, r: ReviewRequest):
     return db.get_act(id_)['review']
 
 
-VIEWER = HERE.parent / 'leyes' / 'visor'      # hand-written pilot analyses; not part of the public repo
+VIEWER = HERE.parent / 'laws' / 'viewer'      # hand-written pilot analyses; not part of the public repo
 if VIEWER.is_dir():
     app.mount('/viewer', StaticFiles(directory=VIEWER, html=True), name='viewer')
 app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')

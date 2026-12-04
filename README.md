@@ -4,8 +4,8 @@ Citizen democratic monitor. Two sections that share a method:
 
 - `web/`: local web app that reads official gazettes and runs the analysis on demand with a language model.
   See `web/README.md`.
-- `leyes/RUBRICA.md`: the analysis method (facts with citations, class analysis in three layers, bias audit).
-- `comun/ESPECIFICACION-PROCESO.md`: the end-to-end process specification.
+- `laws/RUBRIC.md`: the analysis method (facts with citations, class analysis in three layers, bias audit).
+- `common/PROCESS-SPEC.md`: the end-to-end process specification.
 
 The pilot analyses and the public procurement section are kept private until they have been reviewed by a person.
 

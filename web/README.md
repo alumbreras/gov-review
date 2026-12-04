@@ -44,7 +44,7 @@ For local acts the model sees the council's name, which may reveal who governs.
 - `sources/`: one adapter per gazette. Cache in `data/cache/`.
 - `pipeline.py`: steps 2 (facts with verbatim citations), 5 (class analysis in three layers), 6 (audit with
   another model) and 7 (code verification: every quoted fragment is searched verbatim in the official text).
-- `prompts/`: instructions for each step, derived from `leyes/RUBRICA.md`. Editable.
+- `prompts/`: instructions for each step, derived from `laws/RUBRIC.md`. Editable.
 - `llm.py`: single interface for any OpenAI-compatible API; records tokens and cost per step.
 - `db.py`: SQLite in `data/gov.db` (acts, steps, reviews).
 - `/viewer/`: the pilot's hand-written analyses, as they are.

@@ -1,4 +1,4 @@
-"""Analysis steps (see comun/ESPECIFICACION-PROCESO.md). They run on demand only, never by themselves.
+"""Analysis steps (see common/PROCESS-SPEC.md). They run on demand only, never by themselves.
 
 Steps in this version: 2 facts (constrained LLM) · 5 analysis (LLM) · 6 audit (another model) · 7 verification (code).
 Steps 3 (press) and 4 (evidence) need web search and are left for version 2.
