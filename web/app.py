@@ -20,6 +20,7 @@ HERE = Path(__file__).parent
 VIEWER = HERE.parent / 'laws' / 'viewer'   # hand-written pilot briefs; not part of the public repo
 app = FastAPI(title='gov-review · legal acts')
 db.init()
+db.reset_interrupted()   # single instance: nothing can be running at startup
 
 SYNC = dict(running=False, done=0, total=0, new=0, error=None, last=None)
 REVIEW_STATUSES = ('pending', 'approved', 'returned', 'discarded')

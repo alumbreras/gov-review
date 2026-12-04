@@ -14,6 +14,7 @@ An adapter turns a source (official gazette, API, dataset) into acts with a comm
 Downloaded documents are untrusted data: we only extract text, nothing is ever executed.
 """
 import hashlib
+import os
 import html
 import io
 import re
@@ -53,7 +54,23 @@ def cached(name, fetch):
     if data is not None:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
+        _trim_cache()
     return data
+
+
+def _trim_cache():
+    """With CACHE_MAX_MB set, deletes the oldest cached files above that size. On Cloud Run the disk is memory,
+    so an unbounded cache would end up killing the instance."""
+    limit = float(os.environ.get('CACHE_MAX_MB') or 0) * 1e6
+    if not limit:
+        return
+    files = [(f.stat().st_mtime, f.stat().st_size, f) for f in CACHE.rglob('*') if f.is_file()]
+    total = sum(size for _, size, _ in files)
+    for _, size, f in sorted(files, key=lambda x: x[0]):
+        if total <= limit:
+            break
+        f.unlink(missing_ok=True)
+        total -= size
 
 
 def cache_key(url):

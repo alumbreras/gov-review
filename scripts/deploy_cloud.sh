@@ -105,10 +105,21 @@ exists() {
   "$@" >/dev/null 2>&1
 }
 
-# Value of a variable in web/.env, without sourcing it. Never printed by the callers.
+# Value of a variable in web/.env, without sourcing it, parsed exactly like web/llm.py does: the first
+# occurrence wins, spaces around '=' are allowed, surrounding quotes are stripped, no inline comments.
+# Never printed by the callers.
 env_value() {
   [ -f "$ENV_FILE" ] || return 0
-  grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//' -e 's/[[:space:]]*#.*$//' || true
+  awk -v want="$1" '
+    { line = $0; gsub(/^[ \t\r]+|[ \t\r]+$/, "", line) }
+    line == "" || substr(line, 1, 1) == "#" || index(line, "=") == 0 { next }
+    {
+      k = substr(line, 1, index(line, "=") - 1); gsub(/^[ \t]+|[ \t]+$/, "", k)
+      if (k != want) next
+      v = substr(line, index(line, "=") + 1); gsub(/^[ \t]+|[ \t]+$/, "", v)
+      gsub(/^["\047]+|["\047]+$/, "", v)
+      printf "%s", v; exit
+    }' "$ENV_FILE"
 }
 
 secret_name() { echo "gov-review-$(echo "$1" | tr '[:upper:]_' '[:lower:]-')"; }
@@ -170,27 +181,36 @@ step_sql() {
     run gcloud sql instances create "$SQL_INSTANCE" --database-version=POSTGRES_16 --edition=ENTERPRISE \
       --tier="$SQL_TIER" --region="$REGION" --storage-type=SSD --storage-size=10 --storage-auto-increase \
       --backup-start-time=03:00 --retained-backups-count=7 --deletion-protection \
-      --labels=app=gov-review --project "$PROJECT"
+      --project "$PROJECT"
   exists "the database" gcloud sql databases describe "$DB_NAME" --instance "$SQL_INSTANCE" --project "$PROJECT" ||
     run gcloud sql databases create "$DB_NAME" --instance "$SQL_INSTANCE" --project "$PROJECT"
 
-  if exists "the database user" sh -c "gcloud sql users list --instance '$SQL_INSTANCE' --project '$PROJECT' \
-      --format='value(name)' | grep -qx '$DB_USER'"; then
-    gcloud secrets describe "$SECRET_DB_URL" --project "$PROJECT" >/dev/null 2>&1 ||
-      die "user $DB_USER exists but secret $SECRET_DB_URL does not: reset its password by hand"
+  local user_ok=false secret_ok=false
+  if [ "$APPLY" = true ]; then
+    if gcloud sql users list --instance "$SQL_INSTANCE" --project "$PROJECT" --format='value(name)' |
+        grep -qx "$DB_USER"; then user_ok=true; fi
+    if gcloud secrets versions access latest --secret "$SECRET_DB_URL" --project "$PROJECT" >/dev/null 2>&1; then
+      secret_ok=true
+    fi
+  else
+    echo "  (dry run: would check whether user $DB_USER and secret $SECRET_DB_URL exist)"
+  fi
+  if [ "$user_ok" = true ] && [ "$secret_ok" = true ]; then
     echo "  user $DB_USER and secret $SECRET_DB_URL already exist"
   else
-    echo "  # generate a random password (never shown), create user $DB_USER through the Cloud SQL API"
-    echo "  # with the password on stdin, and store DATABASE_URL in secret $SECRET_DB_URL"
+    # Secret first, user second: if anything fails in between, a re-run sets a fresh password on both.
+    echo "  # generate a random password (never shown), store DATABASE_URL in secret $SECRET_DB_URL, then create"
+    echo "  # user $DB_USER (or reset its password if it exists) through the Cloud SQL API, password on stdin"
     if [ "$APPLY" = true ]; then
-      local pass
+      local pass method=POST url="https://sqladmin.googleapis.com/v1/projects/${PROJECT}/instances/${SQL_INSTANCE}/users"
       pass="$(openssl rand -hex 24)"
-      printf '{"name":"%s","password":"%s"}' "$DB_USER" "$pass" |
-        curl -sS --fail -X POST --data-binary @- \
-          -H @<(printf 'Authorization: Bearer %s\nContent-Type: application/json\n' "$(gcloud auth print-access-token)") \
-          "https://sqladmin.googleapis.com/v1/projects/${PROJECT}/instances/${SQL_INSTANCE}/users" >/dev/null
       printf 'postgresql://%s:%s@/%s?host=/cloudsql/%s' "$DB_USER" "$pass" "$DB_NAME" "$SQL_CONN" |
         put_secret "$SECRET_DB_URL"
+      if [ "$user_ok" = true ]; then method=PUT; url="${url}?name=${DB_USER}"; fi
+      printf '{"name":"%s","password":"%s"}' "$DB_USER" "$pass" |
+        curl -sS --fail -X "$method" --data-binary @- \
+          -H @<(printf 'Authorization: Bearer %s\nContent-Type: application/json\n' "$(gcloud auth print-access-token)") \
+          "$url" >/dev/null
     fi
   fi
   grant_secret "$SECRET_DB_URL"
@@ -198,17 +218,24 @@ step_sql() {
 
 step_migrate() {
   title "migrate (local PostgreSQL -> Cloud SQL)"
-  local dump="gov-review-$(date +%Y%m%d-%H%M%S).sql" sa
-  echo "  # dump the local database (container $LOCAL_PG_CONTAINER) without owners or grants"
+  local dump="gov-review-$(date +%Y%m%d-%H%M%S).sql" sa local_file
+  # pg_dump >= 16.10 writes psql-only \restrict / \unrestrict lines, which `gcloud sql import` may not accept:
+  # they are dropped (the dump is our own, so there is nothing to guard against).
+  echo "  # dump the local database (container $LOCAL_PG_CONTAINER) without owners, grants or restrict lines"
   if [ "$APPLY" = true ]; then
-    docker exec "$LOCAL_PG_CONTAINER" pg_dump -U gov -d gov --no-owner --no-privileges > "${TMPDIR:-/tmp}/$dump"
+    local_file="$(mktemp "${TMPDIR:-/tmp}/gov-review-dump.XXXXXX")"
+    MIGRATE_LOCAL="$local_file"
+    docker exec "$LOCAL_PG_CONTAINER" pg_dump -U gov -d gov --no-owner --no-privileges |
+      grep -v -E '^\\(restrict|unrestrict)( |$)' > "$local_file"
   else
-    echo "  \$ docker exec $LOCAL_PG_CONTAINER pg_dump -U gov -d gov --no-owner --no-privileges > \$TMPDIR/$dump"
+    local_file="\$TMPDIR/$dump"
+    echo "  \$ docker exec $LOCAL_PG_CONTAINER pg_dump -U gov -d gov --no-owner --no-privileges | grep -v restrict-lines > $local_file"
   fi
   exists "the import bucket" gcloud storage buckets describe "$IMPORT_BUCKET" --project "$PROJECT" ||
     run gcloud storage buckets create "$IMPORT_BUCKET" --location="$REGION" --uniform-bucket-level-access \
       --public-access-prevention --project "$PROJECT"
-  run gcloud storage cp "${TMPDIR:-/tmp}/$dump" "$IMPORT_BUCKET/$dump" --project "$PROJECT"
+  if [ "$APPLY" = true ]; then MIGRATE_REMOTE="$IMPORT_BUCKET/$dump"; fi   # deleted on exit, even on failure
+  run gcloud storage cp "$local_file" "$IMPORT_BUCKET/$dump" --project "$PROJECT"
   if [ "$APPLY" = true ]; then
     sa="$(gcloud sql instances describe "$SQL_INSTANCE" --project "$PROJECT" --format='value(serviceAccountEmailAddress)')"
   else
@@ -218,9 +245,20 @@ step_migrate() {
     --role=roles/storage.objectViewer --project "$PROJECT"
   run gcloud sql import sql "$SQL_INSTANCE" "$IMPORT_BUCKET/$dump" --database="$DB_NAME" --user="$DB_USER" \
     --project "$PROJECT" --quiet
-  run gcloud storage rm "$IMPORT_BUCKET/$dump" --project "$PROJECT"
-  if [ "$APPLY" = true ]; then rm -f "${TMPDIR:-/tmp}/$dump"; fi
+  echo "  (the dump is deleted locally and from the bucket on exit)"
 }
+
+# Clean-up on any exit (normal, error or Ctrl-C): the migration dump holds the whole database.
+MIGRATE_LOCAL=""
+MIGRATE_REMOTE=""
+cleanup() {
+  if [ -n "$MIGRATE_LOCAL" ] && [ -f "$MIGRATE_LOCAL" ]; then rm -f -- "$MIGRATE_LOCAL"; fi
+  if [ -n "$MIGRATE_REMOTE" ]; then
+    gcloud storage rm "$MIGRATE_REMOTE" --project "$PROJECT" >/dev/null 2>&1 ||
+      echo "WARNING: could not delete $MIGRATE_REMOTE: delete it by hand" >&2
+  fi
+}
+trap cleanup EXIT
 
 step_secrets() {
   title "secrets (from web/.env, values never shown)"
@@ -243,7 +281,7 @@ step_build() {
 
 step_service() {
   title "service"
-  local v val envs="DB_POOL_MAX=$DB_POOL_MAX" secrets="DATABASE_URL=${SECRET_DB_URL}:latest"
+  local v val envs="DB_POOL_MAX=$DB_POOL_MAX|CACHE_MAX_MB=200" secrets="DATABASE_URL=${SECRET_DB_URL}:latest"
   for v in $PLAIN_VARS; do
     val="$(env_value "$v")"
     case "$val" in *'|'*) die "$v contains '|'" ;; esac
@@ -252,13 +290,17 @@ step_service() {
   for v in $SECRET_VARS; do
     [ -z "$(env_value "$v")" ] || secrets="$secrets,$v=$(secret_name "$v"):latest"
   done
+  if [ "$APPLY" = true ]; then
+    gcloud artifacts docker images describe "$(image)" --project "$PROJECT" >/dev/null 2>&1 ||
+      die "image $(image) does not exist: run the build step first (web/ changed since the last build?)"
+  fi
   # --no-cpu-throttling: analyses and syncs run after the HTTP response (BackgroundTasks, a thread). With
   # throttled CPU they would stall. Cost: the instance is billed while alive (min 0, so only after use).
   run gcloud run deploy "$SERVICE" --image "$(image)" --region "$REGION" --project "$PROJECT" \
     --service-account "$RUN_SA" --add-cloudsql-instances "$SQL_CONN" \
     --set-env-vars "^|^$envs" --set-secrets "$secrets" \
     --no-allow-unauthenticated --iap \
-    --min-instances=0 --max-instances="$MAX_INSTANCES" --concurrency=20 --cpu=1 --memory=512Mi \
+    --min-instances=0 --max-instances="$MAX_INSTANCES" --concurrency=20 --cpu=1 --memory=1Gi \
     --no-cpu-throttling --timeout=900 --labels=app=gov-review
 }
 

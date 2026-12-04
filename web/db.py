@@ -74,9 +74,11 @@ def _get_pool():
         if _pool is None:
             from psycopg.rows import dict_row
             from psycopg_pool import ConnectionPool
+            # check: test each connection before handing it out (Cloud SQL restarts leave dead ones in the pool)
             _pool = ConnectionPool(os.environ['DATABASE_URL'], min_size=1,
                                    max_size=int(os.environ.get('DB_POOL_MAX', '3')),
-                                   kwargs={'row_factory': dict_row}, open=True)
+                                   kwargs={'row_factory': dict_row}, check=ConnectionPool.check_connection,
+                                   open=True)
     return _pool
 
 
@@ -90,13 +92,15 @@ def connect(write=False):
     PATH.parent.mkdir(parents=True, exist_ok=True)
     if write:
         _lock.acquire()
-    c = sqlite3.connect(PATH, check_same_thread=False)
-    c.row_factory = sqlite3.Row
     try:
-        with c:
-            yield c
+        c = sqlite3.connect(PATH, check_same_thread=False)
+        c.row_factory = sqlite3.Row
+        try:
+            with c:
+                yield c
+        finally:
+            c.close()
     finally:
-        c.close()
         if write:
             _lock.release()
 
@@ -182,7 +186,7 @@ def list_acts(priorities=None, source=None, level=None, jurisdiction=None, issue
         costs, reviews = {}, {}
         if ids:
             marks = ','.join('?' * len(ids))
-            costs = {r['act_id']: round(r['c'], 6) for r in
+            costs = {r['act_id']: (round(r['c'], 6) if r['c'] is not None else None) for r in
                      _all(c, f'select act_id, sum(cost_usd) c from steps where act_id in ({marks}) group by act_id', ids)}
             reviews = {r['act_id']: r['status'] for r in
                        _all(c, f'select act_id, status from reviews where act_id in ({marks})', ids)}
@@ -206,6 +210,13 @@ def get_act(id_):
         a['steps'] = steps
         a['review'] = _one(c, 'select * from reviews where act_id=?', (id_,)) or {'status': 'pending', 'note': ''}
     return a
+
+
+def reset_interrupted():
+    """At startup: an analysis still marked as running was cut off by a restart (redeploy, scale to zero, crash).
+    Mark it as an error so it can be run again instead of answering 409 forever."""
+    with connect(write=True) as c:
+        c.execute(_sql("update acts set status='error:interrupted' where status like ?"), ('analyzing%',))
 
 
 def set_status(id_, value):
