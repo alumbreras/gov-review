@@ -9,5 +9,4 @@ web/data/
 /contratos/
 /leyes/*
 !/leyes/RUBRICA.md
-/CLAUDE.md
 /.claude/
