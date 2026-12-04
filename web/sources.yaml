@@ -6,8 +6,8 @@
 # Normalised levels: supranational | national | regional | local.
 
 jurisdictions:
-  ES:    {name: España, level: national}
-  ES-CT: {name: Cataluña, level: regional, parent: ES}
+  ES:    {name: Spain, level: national}
+  ES-CT: {name: Catalonia, level: regional, parent: ES}
   # FR:  {name: France, level: national}               # future example: Légifrance (also uses ELI)
   # EU:  {name: European Union, level: supranational}  # future example: EUR-Lex (ELI + Akoma Ntoso)
 
@@ -63,7 +63,7 @@ sources:
     default_priority: low
 
   - id: cido
-    name: Normativa local de Cataluña (CIDO)
+    name: Catalan local regulations (CIDO)
     type: cido
     enabled: true
     jurisdiction: ES-CT

@@ -5,7 +5,7 @@ __pycache__/
 .DS_Store
 web/data/
 
-# Not public yet: pending human review (see CLAUDE.md, «Verificación humana antes de publicar nada»)
+# Not public yet: pending human review (see CLAUDE.md, «Human verification before publishing anything»)
 /procurement/
 /laws/*
 !/laws/RUBRIC.md

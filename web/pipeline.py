@@ -16,7 +16,7 @@ import sources
 PROMPTS = Path(__file__).parent / 'prompts'
 MAX_TEXT = int(os.environ.get('MAX_TEXT_CHARS', '150000'))
 MAX_ANALYSIS_EXCERPT = int(os.environ.get('MAX_ANALYSIS_CHARS', '40000'))
-OUTPUT_LANGUAGE = os.environ.get('OUTPUT_LANGUAGE', 'Spanish')
+OUTPUT_LANGUAGE = os.environ.get('OUTPUT_LANGUAGE', 'English')
 CHARS_PER_TOKEN = 3.6
 STEPS = ('facts', 'analysis', 'audit')
 ROLE = {'facts': 'main', 'analysis': 'main', 'audit': 'audit'}

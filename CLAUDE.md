@@ -5,7 +5,7 @@ Citizen democratic monitor with two sections that share a method and, eventually
   bodies), tender files, checks with citations and access-to-information requests. See `procurement/CLAUDE.md`,
   `HANDOVER.md` and `viabilidad.md`.
 - **`laws/`**: critical analysis of acts passed by Spain's **central** government. See `laws/README.md`,
-  `RUBRIC.md` and `RESULTADOS.md`. Pilot analyses («fichas») named `bdn-*` are about Badalona; the Comunidad de
+  `RUBRIC.md` and `RESULTADOS.md`. Pilot briefs named `bdn-*` are about Badalona; the Comunidad de
   Madrid is out of scope.
 
 Status: drafts and qualitative exploration. The public repository only holds the code (`web/`), the method
@@ -24,8 +24,9 @@ Status: drafts and qualitative exploration. The public repository only holds the
 - Languages:
   - **Code in English** (this is an open-source project): file and folder names, identifiers, JSON and config
     keys, environment variables, comments, prompts and technical documentation.
-  - **Content in Spanish** for now: UI, notes, fichas and generated analyses. The model's output language is set
-    with `OUTPUT_LANGUAGE`. Requests addressed to Catalan administrations are written in Catalan.
+  - **UI in English and Spanish** (`I18N` in `web/static/index.html`); new strings go into every language.
+  - **Content**: the pilot briefs, notes and requests are in Spanish (requests to Catalan administrations in
+    Catalan). Generated analyses follow `OUTPUT_LANGUAGE` (default English).
 
 ## Limits in force (unless a maintainer explicitly allows it)
 - Do not file requests, contact anyone, publish, or fill in forms.
@@ -49,15 +50,15 @@ Status: drafts and qualitative exploration. The public repository only holds the
   was allowed on 2026-12-04).
 - The Congreso open-data routes returned 403 when tested; still unresolved.
 - Agents' web search blocks several outlets (ABC, El Mundo, El País, La Vanguardia, Expansión).
-- Procurement: see `procurement/README.md` § «Fuentes y métodos». Python: `procurement/.venv/bin/python`.
+- Procurement: see the sources-and-methods section of `procurement/README.md`. Python: `procurement/.venv/bin/python`.
 
 ## Structure
 - Licenses: code AGPL-3.0-or-later (`LICENSE`); content CC BY-SA 4.0 (`LICENSE-content`). See `README.md`.
 - `web/`: local web app v0.2 (FastAPI + SQLite). Reads BOE, DOGC and Catalan local regulations (sources in
   `web/sources.yaml`, adapters in `web/sources/`) and analyses on demand with an LLM; see `web/README.md`.
   Own venv in `web/.venv/`. Keys only in `web/.env` (never committed); never read them or copy them from other projects.
-- `laws/`: `RUBRIC.md` (the analysis method, public). Local only: pilot fichas, media list, results, three layers
-  per ficha (`capas/`, JSON) and the static viewer (`viewer/`, served by the web app at `/viewer/`).
+- `laws/`: `RUBRIC.md` (the analysis method, public). Local only: pilot briefs, media list, results, three layers
+  per brief (`capas/`, JSON) and the static viewer (`viewer/`, served by the web app at `/viewer/`).
 - `procurement/`: procurement project (scripts, cases, requests, mocks), local only. Own venv in `.venv/`.
-- `common/`: `PROCESS-SPEC.md`, the end-to-end process specification. Pending: unified ficha schema, editorial
+- `common/`: `PROCESS-SPEC.md`, the end-to-end process specification. Pending: unified brief schema, editorial
   rules, stack.

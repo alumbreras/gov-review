@@ -1,120 +1,123 @@
-# Rúbrica (igual para todas las normas, sea quien sea el proponente)
+# Rubric (the same for every legal act, whoever proposes it)
 
-## Reglas
-- Mismo criterio para todos los partidos y mandatos. La rúbrica se aplica sin cambios.
-- Cada afirmación lleva una de tres etiquetas: **[HECHO]** (con fuente y enlace), **[INFERENCIA]**
-  (deducción explícita desde hechos) o **[VALORACIÓN]** (juicio, marcado como tal).
-- «Indicios» y «efectos probables», nunca certezas. Si falta evidencia: «no se sabe».
-- No reproducir textos de prensa: enlace, medio, orientación y un resumen propio de una o dos frases.
-- No nombrar personas físicas privadas. Cargos públicos solo por su cargo y su acto público.
-- Si no puedes verificar algo en una fuente, dilo. Prohibido inventar cifras, votaciones o citas.
+## Rules
+- Same criteria for every party and term of office. The rubric is applied unchanged.
+- Every claim carries one of three tags: **[FACT]** (with source and link), **[INFERENCE]** (explicit deduction
+  from facts) or **[JUDGMENT]** (a value judgement, marked as such).
+- «Indications» and «likely effects», never certainties. If evidence is missing: «unknown».
+- Do not reproduce press articles: link, outlet, leaning and a one- or two-sentence summary in your own words.
+- Do not name private individuals. Public officials only by their office and their public acts.
+- If you cannot verify something in a source, say so. Never invent figures, votes or quotes.
 
-## Ficha: esquema
-Fichero `fichas/<id>.md` con frontmatter YAML:
+## Brief: schema
+One brief per act, in Markdown with YAML front matter. (The pilot briefs predate the English schema and use
+Spanish keys; the web app already stores its analyses with the English keys below.)
 
 ```yaml
 id: es-lo-1-2026
-titulo: ...
-ambito: estatal | autonomico | municipal
-tipo: ley organica | ley | real decreto-ley | ordenanza | otro
-estado: propuesta | en tramite | aprobada | publicada | derogada
-fecha: AAAA-MM-DD
-fuente_oficial: URL (BOE, Congreso, BOP, acta de pleno)
-relevancia_clase: alta | media | baja
-efecto_clase_trabajadora: -2 | -1 | 0 | 1 | 2 | incierto
-confianza: baja | media | alta
-verificado_por_humano: false
+title: ...
+scope: national | regional | municipal
+type: organic law | law | royal decree-law | by-law | other
+status: proposed | in progress | passed | published | repealed
+date: YYYY-MM-DD
+official_source: URL (BOE, Congress, provincial gazette, council minutes)
+class_relevance: high | medium | low
+working_class_effect: -2 | -1 | 0 | 1 | 2 | uncertain
+confidence: low | medium | high
+human_verified: false
 ```
 
-### A. Hechos
-Qué dice la norma (puntos clave del texto, no la prensa), quién la promueve, estado y calendario, votación por
-grupos (si consta). Solo [HECHO] con enlace.
+### A. Facts
+What the act says (key points of the text, not of the press), who sponsors it, status and timeline, vote by
+parliamentary group (if on record). Only [FACT] with a link.
 
-### B. Argumentos
-Tabla con columnas: posición (a favor / en contra) · argumento · fuente · medio · **orientación del medio** ·
-tipo (dato / opinión / institucional). Mínimo: 2 medios de orientación distinta por cada lado y 1 fuente
-técnica o institucional (AIReF, Banco de España, INE, CGPJ, universidades, etc.). Orientación según
-`fuentes/medios.md`; si el medio no está, añádelo con justificación breve.
+### B. Arguments
+Table with columns: position (for / against) · argument · source · outlet · **outlet's leaning** · type (data /
+opinion / institutional). Minimum: 2 outlets of different leaning on each side and 1 technical or institutional
+source (AIReF, Banco de España, INE, CGPJ, universities, etc.). Leaning follows the curated media list; if the
+outlet is not there, add it with a short justification.
 
-### C. Análisis de clase (redactar describiendo la medida SIN mencionar el partido proponente)
-1. ¿Quién paga el coste (directo e indirecto)?
-2. ¿Quién se beneficia?
-3. Efecto sobre: trabajo asalariado · precarios/desempleados · autónomos y pequeños propietarios ·
-   gran propiedad y capital · administración pública.
-4. Efecto en la distribución de renta, riqueza y poder de negociación.
-5. Corto frente a largo plazo, con la **mejor versión del argumento liberal/contrario** (steelman) y
-   «qué evidencia lo refutaría».
-6. Efecto sobre derechos o libertades y sobre quién los sufre en la práctica.
-Si la norma tiene poca relevancia de clase, dilo (`relevancia_clase: baja`) y no fuerces el análisis.
-Cierra con: puntuación `efecto_clase_trabajadora` (-2..+2 o «incierto»), confianza y las 2-3 cosas que
-cambiarían la conclusión.
+### C. Class analysis (describe the measure WITHOUT naming the party that proposes it)
+1. Who bears the cost (direct and indirect)?
+2. Who benefits?
+3. Effect on: wage earners · precarious workers and the unemployed · self-employed and small owners ·
+   large property and capital · public administration.
+4. Effect on the distribution of income, wealth and bargaining power.
+5. Short versus long term, with the **best version of the liberal/opposing argument** (steelman) and «what
+   evidence would refute it».
+6. Effect on rights or freedoms, and on who suffers it in practice.
+If the act has little class relevance, say so (`class_relevance: low`) and do not force the analysis.
+Close with: the `working_class_effect` score (-2..+2 or «uncertain»), confidence, and the 2-3 things that would
+change the conclusion.
 
-### C2. Efecto esperado: horizontes, escuelas y rango (formato piloto)
-La puntuación de C no es un punto: es un **rango** que recoge el desacuerdo real sobre el futuro.
-1. **Filas por horizonte** (inmediato 0-12 meses · medio 1-5 años · largo más de 5 años) y, en cada una, la
-   predicción de **cada escuela relevante** (la que espera efecto favorable a la clase trabajadora y la que
-   espera efecto contrario, con sus mecanismos reales, no caricaturas). Por fila: mecanismo, evidencia a
-   favor, evidencia en contra, **qué dato futuro la confirmaría** y **qué dato la refutaría**.
-2. **Rango** `efecto_rango: [mínimo, máximo]` en la escala -2..+2, más `efecto_central`. Si la evidencia no
-   permite estimarlo: «no estimable». El ancho del rango expresa la incertidumbre; no se estrecha para dar
-   una impresión de precisión.
-3. **Predicción guardada**: indicador concreto, valor o dirección esperada y fecha de revisión (12 y 24 meses),
-   para comparar luego con los datos y medir si el método acierta.
-No se mezclan en una sola cifra el efecto inmediato y el de largo plazo.
+### C2. Expected effect: horizons, schools of thought and range (pilot format)
+The score in C is not a point: it is a **range** that captures the real disagreement about the future.
+1. **Rows by horizon** (immediate 0-12 months · medium 1-5 years · long, more than 5 years) and, in each one,
+   the prediction of **each relevant school** (the one that expects a favorable effect for the working class
+   and the one that expects the opposite, with their real mechanisms, not caricatures). Per row: mechanism,
+   evidence for, evidence against, **which future data point would confirm it** and **which would refute it**.
+2. **Range** `effect_range: [min, max]` on the -2..+2 scale, plus `effect_central`. If the evidence does not
+   allow an estimate: «not estimable». The width of the range expresses uncertainty; it is not narrowed to look
+   precise.
+3. **Stored prediction**: a specific indicator, expected value or direction, and review date (12 and 24 months),
+   to compare later against the data and measure whether the method gets it right.
+Immediate and long-term effects are never merged into a single figure.
 
-### C3. Tres capas: diseño, aplicabilidad y efecto real (formato piloto, 02-12-2026)
-Una nota única mezcla tres preguntas distintas. Se separan y se muestran juntas, nunca sumadas.
+### C3. Three layers: design, applicability and real effect (pilot format, 2026-12-02)
+A single score mixes three different questions. They are kept apart and shown together, never added up.
 
-| Capa | Pregunta | Cuándo se puede valorar | Qué la alimenta |
+| Layer | Question | When it can be assessed | What feeds it |
 |---|---|---|---|
-| **1. Diseño** | Si se aplica tal como está escrita, ¿qué efecto tiene sobre la clase trabajadora? | Al aprobarse | El texto (A), la evidencia comparada (B) y C/C2. Es lo que hoy mide `efecto_rango` |
-| **2. Aplicabilidad** | ¿Puede llegar a aplicarse y a cumplir su fin? | Al aprobarse; se actualiza | Dependencias, salidas y resistencias previsibles (abajo) |
-| **3. Efecto real** | ¿Qué ha pasado, y dónde? | A los 12 y 24 meses | Datos por territorio: donde se aplica frente a donde no |
+| **1. Design** | If applied exactly as written, what is its effect on the working class? | On adoption | The text (A), comparative evidence (B) and C/C2. This is what `effect_range` measures today |
+| **2. Applicability** | Can it actually be applied and achieve its purpose? | On adoption; updated over time | Dependencies, foreseeable loopholes and resistance (below) |
+| **3. Real effect** | What has happened, and where? | At 12 and 24 months | Data by territory: where it applies versus where it does not |
 
-**Capa 2: qué se registra.**
-1. **Dependencias.** Qué parte depende de otra administración (comunidad autónoma, ayuntamiento), de un
-   reglamento, de financiación o de un índice que no existe aún. Plazos y si hay consecuencias por no actuar.
-2. **Salidas previsibles.** Qué conducta permite eludir el fin de la norma (por ejemplo, pasar del alquiler
-   habitual al de temporada). Una salida es **fallo de diseño** si estaba advertida en la tramitación
-   (enmiendas, informes del Consejo de Estado, CGPJ, CNMC, AIReF, comparecencias) o en la evidencia publicada
-   de otros lugares, y la norma no la cerró.
-3. **Resistencias.** Quién tiene incentivos y capacidad para no aplicarla o frenarla: administraciones,
-   recursos al Tribunal Constitucional, reacción del mercado.
-4. **Mapa de aplicación.** Por territorio: aplica / no aplica / parcial, desde cuándo, quién gobierna allí,
-   con la fuente oficial de cada declaración.
+**Layer 2: what is recorded.**
+1. **Dependencies.** Which parts depend on another administration (region, municipality), a regulation,
+   funding or an index that does not exist yet. Deadlines, and whether there are consequences for not acting.
+2. **Foreseeable loopholes.** Which behaviour lets people avoid the purpose of the act (for example, moving from
+   regular rentals to seasonal rentals). A loophole is a **design flaw** if it was warned about during the
+   legislative process (amendments, reports by the Consejo de Estado, CGPJ, CNMC, AIReF, hearings) or in the
+   published evidence from other places, and the act did not close it.
+3. **Resistance.** Who has the incentives and the capacity not to apply it or to block it: administrations,
+   appeals to the Constitutional Court, market reaction.
+4. **Application map.** By territory: applies / does not apply / partially, since when, who governs there, with
+   the official source for each statement.
 
-Escala de la capa 2 (sin número): **alta** (se aplica sola o con desarrollo ya hecho, sin salidas
-conocidas) · **media** · **baja** (depende de terceros con incentivos contrarios o deja salidas advertidas).
+Layer 2 scale (no number): **high** (applies by itself or its implementing rules already exist, no known
+loopholes) · **medium** · **low** (depends on third parties with opposite incentives, or leaves loopholes that
+were warned about).
 
-**Atribución: se distingue el fallo de la norma del bloqueo ajeno.**
-- Que una administración no aplica la norma es un [HECHO] con cita. Por qué no lo hace es [INFERENCIA] o
-  [VALORACIÓN] y se marca como tal. Se recogen sus razones declaradas, con fuente.
-- Fallo de diseño (salida advertida y no cerrada) baja la capa 1. El bloqueo ajeno no baja la capa 1, pero sí
-  la capa 2, y se explica en la ficha quién bloquea.
-- **Prueba de inversión aplicada a la capa 2:** «la ley era buena pero la boicotearon» es una excusa cómoda
-  para cualquier bando. Pregunta obligatoria: si la norma fuera del bando contrario y el bloqueo del propio,
-  ¿lo describiría igual?
+**Attribution: a flaw in the act is not the same as a blockade by others.**
+- That an administration does not apply the act is a [FACT] with a citation. Why it does not is an [INFERENCE] or
+  a [JUDGMENT] and is marked as such. Its stated reasons are recorded, with a source.
+- A design flaw (a loophole warned about and not closed) lowers layer 1. A blockade by others does not lower
+  layer 1, but it does lower layer 2, and the brief explains who blocks it.
+- **Inversion test applied to layer 2:** «the law was good but they sabotaged it» is a convenient excuse for any
+  side. Mandatory question: if the act came from the opposite side and the blockade from your own, would you
+  describe it the same way?
 
-**Capa 3: el bloqueo como experimento natural.** Cuando unos territorios aplican y otros no, se compara la
-evolución de ambos (antes y después). Se anota el método (descriptivo, diferencias en diferencias,
-control sintético) y sus límites: los territorios no son iguales en otras cosas, y quien decide aplicar la
-norma no es aleatorio.
+**Layer 3: the blockade as a natural experiment.** When some territories apply the act and others do not, their
+evolution is compared (before and after). The method is recorded (descriptive, difference-in-differences,
+synthetic control) together with its limits: the territories differ in other ways, and the decision to apply the
+act is not random.
 
-**Titular de la ficha.** Al aprobarse, se muestra la capa 1 y la capa 2. Cuando hay datos, se añade la
-capa 3 a su lado. No se calcula una media de las tres.
+**Brief headline.** On adoption, layers 1 and 2 are shown. When data exist, layer 3 is added next to them. No
+average of the three is ever computed.
 
-Frontmatter añadido:
+Additional front matter:
 ```yaml
-capa_diseno: {rango: [min, max], central: x, confianza: baja|media|alta}
-capa_aplicabilidad: alta | media | baja
-capa_efecto_real: no evaluado | {rango: [min, max], central: x, confianza: ..., fecha: AAAA-MM-DD}
+design_layer: {range: [min, max], central: x, confidence: low|medium|high}
+applicability_layer: high | medium | low
+real_effect_layer: not assessed | {range: [min, max], central: x, confidence: ..., date: YYYY-MM-DD}
 ```
 
-### D. Auditoría de sesgo
-- **Prueba de inversión:** si la misma medida la propusiera el bando contrario, ¿escribirías lo mismo en C?
-- Qué diría de esta ficha un lector de derechas y uno de izquierdas, y cuál de sus críticas es justa.
-- Qué datos buscaste y no encontraste.
-- Qué parte de C depende de tu marco (clase) y no de los hechos.
+### D. Bias audit
+- **Inversion test:** if the opposite side proposed the same measure, would you write the same in C?
+- What a right-leaning reader and a left-leaning reader would say about this brief, and which of their
+  criticisms is fair.
+- Which data you looked for and did not find.
+- Which part of C depends on your framework (class) and not on the facts.
 
-### E. Qué habría que comprobar
-Preguntas abiertas o datos a pedir. Esto alimenta a un humano o a una solicitud de acceso.
+### E. What should be checked
+Open questions or data to request. This feeds a human reviewer or an access-to-information request.

@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monitor democrático · Leyes</title>
+<title>gov-review · legal acts</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
 /* Same tokens as the pilot viewer: ink, cool paper, indigo accent, pink (loses) / teal (gains). */
@@ -24,6 +24,7 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88
 .hwrap{max-width:1100px;margin:0 auto;padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .brand{font-family:var(--f-head);font-weight:700;font-size:18px;text-decoration:none;color:var(--ink)}
 .brand span{color:var(--ink3);font-weight:500}
+#lang{padding:4px 6px;font-size:13px}
 .tabs{display:flex;gap:4px}.tabs a{padding:6px 10px;border-radius:7px;text-decoration:none;color:var(--ink2);font-size:14px}
 .tabs a[aria-current="true"]{background:var(--accent-soft);color:var(--ink)}
 .spacer{flex:1}
@@ -84,57 +85,170 @@ details>summary{cursor:pointer;font-weight:600}
 </style>
 
 <header><div class="hwrap">
-  <a class="brand" href="#/">Monitor democrático <span>· leyes</span></a>
-  <nav class="tabs"><a href="#/" id="t-feed">Boletines</a><a href="/viewer/" target="_blank" rel="noopener">Fichas del piloto ↗</a></nav>
+  <a class="brand" href="#/">gov-review <span id="brand-sub"></span></a>
+  <nav class="tabs" id="tabs"></nav>
   <div class="spacer"></div>
   <div class="status" id="status"></div>
+  <select id="lang" aria-label="Language"><option value="en">EN</option><option value="es">ES</option></select>
 </div></header>
-<main class="wrap" id="main"><div class="empty">Cargando…</div></main>
+<main class="wrap" id="main"><div class="empty">…</div></main>
 
 <dialog id="dlg"><form method="dialog" id="dlgform"></form></dialog>
 
 <script>
-// UI text is Spanish for now; code identifiers are English. Strings shown to the user live in L (labels).
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(!r.ok){let m=r.status+'';try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.headers.get('content-type')?.includes('json')?r.json():r.text()};
-const LOCALE='es-ES';
-const usd=v=>v==null?'—':(v<0.01&&v>0?'< 0,01 $':v.toLocaleString(LOCALE,{style:'currency',currency:'USD',maximumFractionDigits:3}));
-const num=v=>(v??0).toLocaleString(LOCALE);
-const score=v=>typeof v==='number'?(v>0?'+':'')+String(v).replace('.',','):'—';
-const longDate=s=>new Date(s+'T12:00').toLocaleDateString(LOCALE,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-// Claim tags come in English from the model; shown in Spanish.
-const TAGS={'[FACT]':'[HECHO]','[INFERENCE]':'[INFERENCIA]','[JUDGMENT]':'[VALORACIÓN]'};
-const tx=s=>esc(String(s??'').replace(/\[(FACT|INFERENCE|JUDGMENT)\]/g,m=>TAGS[m]));
-const bullets=a=>Array.isArray(a)&&a.length?`<ul class="pts">${a.map(x=>`<li>${tx(typeof x==='string'?x:JSON.stringify(x))}</li>`).join('')}</ul>`:'<p class="muted small" style="margin:0">—</p>';
-
-const L={
-  level:{high:'alta',medium:'media',low:'baja'},
-  confidence:{high:'alta',medium:'media',low:'baja'},
+// ---------- i18n ----------
+// Every user-facing string lives in I18N. Add a language by adding a block with the same keys.
+const I18N={
+ en:{
+  locale:'en-GB', brandSub:'· legal acts', tabFeed:'Gazettes', tabViewer:'Pilot briefs ↗', loading:'Loading…',
+  mock:'mock mode', mockTitle:'No API key: analyses are fake', monthSpend:'Spent this month', monthSpendTitle:'Spend on model calls this month', of:'of',
+  reading:'Reading', feedTitle:'What is being published', syncBtn:'Read gazettes (14 days)', scope:'Scope',
+  scopes:[['','All'],['boe','Spain · BOE'],['dogc','Catalonia · DOGC'],['local','Municipalities of Catalonia']],
+  priorities:[['high','Main acts only'],['high,medium','Main and secondary'],['all','Everything, including administrative']],
+  priorityHelp:{high:'laws, decree-laws; in municipalities: by-laws, budgets and regulations',medium:'royal decrees and decrees; in municipalities: zoning plans'},
+  issuerPh:'City or body (e.g. Ajuntament de Barcelona)', searchPh:'Search titles', lastSyncWarning:'Warning from the last read:',
+  readingGazettes:'Reading the gazettes…', empty:'Nothing matches these filters. Try another scope or press «Read gazettes» to fetch the last two weeks.',
+  view:'View', analyze:'Analyze', analyzeAria:'Analyze', showing500:'Showing the 500 most recent. Narrow it down with the scope or the search.',
+  level:{high:'high',medium:'medium',low:'low'}, confidence:{high:'high',medium:'medium',low:'low'},
+  review:{pending:'pending',approved:'approved',returned:'returned',discarded:'discarded'},
+  step:{facts:'2 · Facts from the text',analysis:'5 · Class analysis',audit:'6 · Audit (another model)',verification:'7 · Verification'},
+  stepShort:{facts:'2 · Facts',analysis:'5 · Analysis',audit:'6 · Audit'},
+  status:{analyzed:'analyzed',facts_only:'facts only',analyzing:'analyzing',error:'error',in:'in'},
+  computing:'Estimating the cost…', close:'Close', confirmTitle:'Analyze this act?',
+  estimateNote:(n,cut)=>`Rough estimate (input + output tokens). The text has ${n} characters${cut?' and will be truncated':''}.`,
+  thStep:'Step', thModel:'Model', thTokens:'Tokens', thCost:'Cost', totalEst:'Estimated total', noPrices:'no prices configured', spentMonth:'spent this month',
+  cannotRun:'Cannot start:', cannotRunWhy:'it would exceed the monthly limit, or prices are missing to check it (web/.env).',
+  noPricesNote:'Without prices in web/.env the dollar cost cannot be computed; tokens are still recorded.',
+  noPressNote:'The press and external-evidence steps do not exist yet: the analysis relies only on the official text, so its confidence will be low.',
+  cancel:'Cancel',
+  citeFound:'✓ verified', citeFoundTitle:'Fragment found verbatim in the official text', citeMissing:'✗ not found', citeMissingTitle:'Does not appear verbatim in the text',
+  factsTitle:'What it says (facts from the text)', textIncomplete:'Incomplete text:', textIncompleteNote:'the model received a truncated text.',
+  noticeOnly:'Notice only:', noticeOnlyNote:'the text does not include the content of the act.',
+  whatChanges:'What changes', whoAffected:'Who is affected', timeline:'Timeline', amends:'What it amends or repeals',
+  dependsOn:'What it depends on (other administrations, regulations)', sponsor:'Who sponsors it (according to the text)', classRelevance:'Class relevance',
+  threeLayers:'Three layers', design:'1 · Design', notEstimable:'not estimable', central:'central', confidenceL:'confidence', auditor:'auditor',
+  applicability:'2 · Applicability', realEffect:'3 · Real effect', pending:'pending', realEffectNote:'Assessed at 12 and 24 months with data.',
+  dependsShort:'Depends on', loopholes:'Foreseeable loopholes', resistance:'Foreseeable resistance', to:'to',
+  classAnalysis:'Class analysis', whoPays:'Who pays', whoBenefits:'Who benefits',
+  groups:[['Wage earners','wage_earners'],['Precarious workers and unemployed','precarious_and_unemployed'],['Self-employed and small owners','self_employed_and_small_owners'],['Large property and capital','large_property_and_capital'],['Public administration','public_administration']],
+  distribution:'Distribution and bargaining power', rights:'Rights and freedoms', bestFor:'Best argument for', bestAgainst:'Best argument against',
+  scenarios:'Scenarios by horizon and school', wouldConfirm:'Would confirm:', wouldRefute:'Would refute:',
+  horizon:{immediate:'Immediate (0-12 months)',medium:'Medium (1-5 years)',long:'Long (more than 5 years)'},
+  prediction:{favorable:'favorable',unfavorable:'unfavorable',mixed:'mixed'},
+  storedPrediction:'Stored prediction.', reviewAt:'review at', and:'and',
+  wouldChange:'What would change the conclusion', evidenceNeeded:'Evidence to look for',
+  auditTitle:'Bias audit (another model)', itsScore:'Its score:', inversion:'Inversion test', fromRight:'Criticism from the right', fromLeft:'Criticism from the left',
+  fair:'Fair criticisms', unsupported:'Claims not supported by the facts', suspicious:'Sentences suspected of bias', missing:'What is missing',
+  inferredSponsor:'Sponsor inferred by the auditor:', notBlind:'If it inferred one, the audit is not blind.',
+  back:'← Back to the gazettes', officialText:'Official text ↗', eliTitle:'European Legislation Identifier', file:'File',
+  noTextNotice:'⚠ This notice does not include the text of the act (for example, an initial approval that refers to public consultation). The analysis can only work with what the notice says.',
+  mockCallout:'Mock mode:', mockCalloutNote:'the results on this page are fake and were not generated by any model. Set a key in web/.env.',
+  running:'running', notDone:'not done', pressEvidence:'3-4 · Press and evidence', version2:'version 2', analyzing:'Analyzing…',
+  reanalyze:'Analyze everything again', play:'▶ Analyze', continueBtn:'Continue: analysis and audit', auditOnly:'Repeat the audit only', spentAct:'Spent on this act',
+  errorIn:'Error in', autoVerification:'Automatic verification', citesChecked:'Citations verified verbatim in the official text', priorityReview:'priority review',
+  humanReview:'Human review (step 8)', humanReviewNote:'Nothing is published without review. This stays on your computer.', reviewStatus:'Status',
+  reviewPh:'What you checked, what is wrong, what is missing…', saveReview:'Save review', saved:'Saved.',
+  rawText:'Text of the act as the model receives it', rawJson:'Raw data (JSON)', error:'Error',
+  tags:{'[FACT]':'[FACT]','[INFERENCE]':'[INFERENCE]','[JUDGMENT]':'[JUDGMENT]'},
+  warning:{invalid_range:()=>'The design range is not valid (it must be [min, max] within -2..+2).',
+   central_out_of_range:()=>'The central value is outside the range.',
+   confidence_lowered:(w,L)=>`The model proposed «${L.confidence[w.proposed]||w.proposed}» confidence; lowered to «low» because no external evidence was read at the source.`,
+   auditor_disagrees:(w)=>`The auditor scores ${score(w.auditor)} versus ${score(w.analysis)} in the analysis: priority review.`},
+ },
+ es:{
+  locale:'es-ES', brandSub:'· normas', tabFeed:'Boletines', tabViewer:'Fichas del piloto ↗', loading:'Cargando…',
+  mock:'modo simulado', mockTitle:'Sin clave de API: los análisis son de prueba', monthSpend:'Gasto del mes', monthSpendTitle:'Gasto del mes en llamadas a modelos', of:'de',
+  reading:'Leyendo', feedTitle:'Lo que se publica', syncBtn:'Leer boletines (14 días)', scope:'Ámbito',
+  scopes:[['','Todo'],['boe','Estado · BOE'],['dogc','Cataluña · DOGC'],['local','Municipios de Cataluña']],
+  priorities:[['high','Solo lo principal'],['high,medium','Principal y secundario'],['all','Todo, incluido lo administrativo']],
+  priorityHelp:{high:'leyes, decretos ley; en municipios: ordenanzas, presupuestos y reglamentos',medium:'reales decretos y decretos; en municipios: planeamiento urbanístico'},
+  issuerPh:'Ciudad o ente (p. ej. Ajuntament de Barcelona)', searchPh:'Buscar en títulos', lastSyncWarning:'Aviso de la última lectura:',
+  readingGazettes:'Leyendo los boletines…', empty:'No hay nada con estos filtros. Prueba otro ámbito o pulsa «Leer boletines» para traer las dos últimas semanas.',
+  view:'Ver', analyze:'Analizar', analyzeAria:'Analizar', showing500:'Se muestran las 500 más recientes. Afina con el ámbito o la búsqueda.',
+  level:{high:'alta',medium:'media',low:'baja'}, confidence:{high:'alta',medium:'media',low:'baja'},
   review:{pending:'pendiente',approved:'aprobada',returned:'devuelta',discarded:'descartada'},
   step:{facts:'2 · Hechos del texto',analysis:'5 · Análisis de clase',audit:'6 · Auditoría (otro modelo)',verification:'7 · Verificación'},
   stepShort:{facts:'2 · Hechos',analysis:'5 · Análisis',audit:'6 · Auditoría'},
-  horizon:{immediate:'Inmediato (0-12 meses)',medium:'Medio (1-5 años)',long:'Largo (más de 5 años)'},
-  prediction:{favorable:['c-pos','favorable'],unfavorable:['c-neg','contraria'],mixed:['c-unk','mixta']},
+  status:{analyzed:'analizada',facts_only:'solo hechos',analyzing:'analizando',error:'error',in:'en'},
+  computing:'Calculando el coste…', close:'Cerrar', confirmTitle:'¿Analizar esta norma?',
+  estimateNote:(n,cut)=>`Estimación aproximada (tokens de entrada + salida). El texto tiene ${n} caracteres${cut?' y se cortará por longitud':''}.`,
+  thStep:'Paso', thModel:'Modelo', thTokens:'Tokens', thCost:'Coste', totalEst:'Total estimado', noPrices:'sin precios configurados', spentMonth:'gastado este mes',
+  cannotRun:'No se puede lanzar:', cannotRunWhy:'superaría el límite mensual o faltan los precios para comprobarlo (web/.env).',
+  noPricesNote:'Sin precios en web/.env no se puede calcular el gasto en dólares; se registran los tokens.',
+  noPressNote:'Los pasos de prensa y evidencia externa aún no existen: el análisis se basa solo en el texto oficial, así que su confianza será baja.',
+  cancel:'Cancelar',
+  citeFound:'✓ comprobada', citeFoundTitle:'Fragmento encontrado literalmente en el texto oficial', citeMissing:'✗ no encontrada', citeMissingTitle:'No aparece literalmente en el texto',
+  factsTitle:'Qué dice (hechos del texto)', textIncomplete:'Texto incompleto:', textIncompleteNote:'el modelo recibió el texto cortado.',
+  noticeOnly:'Solo anuncio:', noticeOnlyNote:'el texto no incluye el contenido de la norma.',
+  whatChanges:'Qué cambia', whoAffected:'A quién afecta', timeline:'Calendario', amends:'Qué modifica o deroga',
+  dependsOn:'De qué depende (otras administraciones, reglamentos)', sponsor:'Quién la promueve (según el texto)', classRelevance:'Relevancia de clase',
+  threeLayers:'Tres capas', design:'1 · Diseño', notEstimable:'no estimable', central:'central', confidenceL:'confianza', auditor:'auditor',
+  applicability:'2 · Aplicabilidad', realEffect:'3 · Efecto real', pending:'pendiente', realEffectNote:'Se evalúa a los 12 y 24 meses con datos.',
+  dependsShort:'Depende de', loopholes:'Salidas previsibles', resistance:'Resistencias previsibles', to:'a',
+  classAnalysis:'Análisis de clase', whoPays:'Quién paga', whoBenefits:'Quién se beneficia',
   groups:[['Asalariados','wage_earners'],['Precarios y desempleados','precarious_and_unemployed'],['Autónomos y pequeños propietarios','self_employed_and_small_owners'],['Gran propiedad y capital','large_property_and_capital'],['Administración pública','public_administration']],
-  status(s){if(s==='analyzed')return['c-pos','analizada'];if(s==='facts_only')return['c-unk','solo hechos'];
-    if(s.startsWith('analyzing'))return['c-high','analizando'+(s.includes(':')?': '+(L.stepShort[s.split(':')[1]]||''):'')];
-    if(s.startsWith('error'))return['c-neg','error'+(s.includes(':')?' en '+(L.stepShort[s.split(':')[1]]||s.split(':')[1]):'')];return null},
-  warning(w){switch(w.code){
-    case'invalid_range':return'El rango de diseño no es válido (debe ser [mín, máx] dentro de -2..+2).';
-    case'central_out_of_range':return'El valor central queda fuera del rango.';
-    case'confidence_lowered':return`El modelo propuso confianza «${L.confidence[w.proposed]||w.proposed}»; se rebaja a «baja» porque no hay evidencia externa leída en origen.`;
-    case'auditor_disagrees':return`El auditor puntúa ${score(w.auditor)} frente a ${score(w.analysis)} del análisis: revisión prioritaria.`;
-    default:return w.text||w.code}},
+  distribution:'Distribución y poder de negociación', rights:'Derechos y libertades', bestFor:'Mejor argumento a favor', bestAgainst:'Mejor argumento en contra',
+  scenarios:'Escenarios por horizonte y escuela', wouldConfirm:'Lo confirmaría:', wouldRefute:'Lo refutaría:',
+  horizon:{immediate:'Inmediato (0-12 meses)',medium:'Medio (1-5 años)',long:'Largo (más de 5 años)'},
+  prediction:{favorable:'favorable',unfavorable:'contraria',mixed:'mixta'},
+  storedPrediction:'Predicción guardada.', reviewAt:'revisar a', and:'y',
+  wouldChange:'Qué cambiaría la conclusión', evidenceNeeded:'Evidencia que haría falta buscar',
+  auditTitle:'Auditoría de sesgo (otro modelo)', itsScore:'Su puntuación:', inversion:'Prueba de inversión', fromRight:'Crítica desde la derecha', fromLeft:'Crítica desde la izquierda',
+  fair:'Críticas justas', unsupported:'Afirmaciones sin apoyo en los hechos', suspicious:'Frases sospechosas de sesgo', missing:'Qué falta',
+  inferredSponsor:'Proponente que dedujo el auditor:', notBlind:'Si lo dedujo, la auditoría no es ciega.',
+  back:'← Volver a los boletines', officialText:'Texto oficial ↗', eliTitle:'Identificador europeo de legislación', file:'Expediente',
+  noTextNotice:'⚠ Este anuncio no incluye el texto de la norma (por ejemplo, una aprobación inicial que remite a información pública). El análisis solo podrá trabajar con lo que dice el anuncio.',
+  mockCallout:'Modo simulado:', mockCalloutNote:'los resultados de esta ficha son de prueba y no los ha generado ningún modelo. Configura una clave en web/.env.',
+  running:'en marcha', notDone:'sin hacer', pressEvidence:'3-4 · Prensa y evidencia', version2:'versión 2', analyzing:'Analizando…',
+  reanalyze:'Volver a analizar todo', play:'▶ Analizar', continueBtn:'Seguir: análisis y auditoría', auditOnly:'Solo repetir la auditoría', spentAct:'Gastado en esta norma',
+  errorIn:'Error en', autoVerification:'Verificación automática', citesChecked:'Citas comprobadas literalmente en el texto oficial', priorityReview:'revisión prioritaria',
+  humanReview:'Revisión humana (paso 8)', humanReviewNote:'Nada se publica sin revisión. Esto queda solo en tu ordenador.', reviewStatus:'Estado',
+  reviewPh:'Qué has comprobado, qué está mal, qué falta…', saveReview:'Guardar revisión', saved:'Guardado.',
+  rawText:'Texto de la norma tal como lo recibe el modelo', rawJson:'Datos en bruto (JSON)', error:'Error',
+  tags:{'[FACT]':'[HECHO]','[INFERENCE]':'[INFERENCIA]','[JUDGMENT]':'[VALORACIÓN]'},
+  warning:{invalid_range:()=>'El rango de diseño no es válido (debe ser [mín, máx] dentro de -2..+2).',
+   central_out_of_range:()=>'El valor central queda fuera del rango.',
+   confidence_lowered:(w,L)=>`El modelo propuso confianza «${L.confidence[w.proposed]||w.proposed}»; se rebaja a «baja» porque no hay evidencia externa leída en origen.`,
+   auditor_disagrees:(w)=>`El auditor puntúa ${score(w.auditor)} frente a ${score(w.analysis)} del análisis: revisión prioritaria.`},
+ },
 };
+const LANG=(()=>{const s=localStorage.getItem('lang');if(I18N[s])return s;return (navigator.language||'en').toLowerCase().startsWith('es')?'es':'en'})();
+const L=I18N[LANG];
+document.documentElement.lang=LANG;
+
+// ---------- helpers ----------
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(!r.ok){let m=r.status+'';try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.headers.get('content-type')?.includes('json')?r.json():r.text()};
+const usd=v=>v==null?'—':(v<0.01&&v>0?'< '+(0.01).toLocaleString(L.locale,{style:'currency',currency:'USD'}):v.toLocaleString(L.locale,{style:'currency',currency:'USD',maximumFractionDigits:3}));
+const num=v=>(v??0).toLocaleString(L.locale);
+const score=v=>typeof v==='number'?(v>0?'+':'')+v.toLocaleString(L.locale):'—';
+const longDate=s=>new Date(s+'T12:00').toLocaleDateString(L.locale,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+// Claim tags come from the model in English and are shown in the UI language.
+const tx=s=>esc(String(s??'').replace(/\[(FACT|INFERENCE|JUDGMENT)\]/g,m=>L.tags[m]));
+const bullets=a=>Array.isArray(a)&&a.length?`<ul class="pts">${a.map(x=>`<li>${tx(typeof x==='string'?x:JSON.stringify(x))}</li>`).join('')}</ul>`:'<p class="muted small" style="margin:0">—</p>';
+const statusLabel=s=>{const S=L.status;if(s==='analyzed')return['c-pos',S.analyzed];if(s==='facts_only')return['c-unk',S.facts_only];
+  const st=s.includes(':')?s.split(':')[1]:null;
+  if(s.startsWith('analyzing'))return['c-high',S.analyzing+(st?': '+(L.stepShort[st]||st):'')];
+  if(s.startsWith('error'))return['c-neg',S.error+(st?' '+S.in+' '+(L.stepShort[st]||st):'')];return null};
+const warningText=w=>(L.warning[w.code]?L.warning[w.code](w,L):(w.text||w.code));
+const PRED_CLASS={favorable:'c-pos',unfavorable:'c-neg',mixed:'c-unk'};
+
 let STATUS=null, POLL=null;
+
+function chrome(){
+  $('#brand-sub').textContent=L.brandSub;
+  $('#tabs').innerHTML=`<a href="#/">${esc(L.tabFeed)}</a>${STATUS?.has_viewer?`<a href="/viewer/" target="_blank" rel="noopener">${esc(L.tabViewer)}</a>`:''}`;
+  const sel=$('#lang'); sel.value=LANG; sel.onchange=e=>{localStorage.setItem('lang',e.target.value);location.reload()};
+}
 
 async function loadStatus(){
   STATUS=await api('/api/status');
   const m=STATUS.main, g=STATUS.month_spend, s=STATUS.sync;
-  const prov=m.provider==='mock'?'<span class="chip c-warn" title="Sin clave de API: los análisis son de prueba">modo simulado</span>':`<span class="chip c-high">${esc(m.provider)} · ${esc(m.model||'?')}</span>`;
-  const lim=STATUS.monthly_limit_usd!=null?` de ${usd(STATUS.monthly_limit_usd)}`:'';
-  $('#status').innerHTML=`${prov}${!m.ready?`<span class="chip c-neg">${esc(m.reason)}</span>`:''}<span title="Gasto del mes en llamadas a modelos">Gasto del mes: <b>${usd(g.usd)}</b>${lim}</span>${s.running?`<span><span class="spin"></span> Leyendo ${esc(s.current||'')} ${s.done}/${s.total}</span>`:''}`;
+  const prov=m.provider==='mock'?`<span class="chip c-warn" title="${esc(L.mockTitle)}">${esc(L.mock)}</span>`:`<span class="chip c-high">${esc(m.provider)} · ${esc(m.model||'?')}</span>`;
+  const lim=STATUS.monthly_limit_usd!=null?` ${L.of} ${usd(STATUS.monthly_limit_usd)}`:'';
+  $('#status').innerHTML=`${prov}${!m.ready?`<span class="chip c-neg">${esc(m.reason)}</span>`:''}<span title="${esc(L.monthSpendTitle)}">${esc(L.monthSpend)}: <b>${usd(g.usd)}</b>${lim}</span>${s.running?`<span><span class="spin"></span> ${esc(L.reading)} ${esc(s.current||'')} ${s.done}/${s.total}</span>`:''}`;
+  chrome();
   return STATUS;
 }
 
@@ -143,9 +257,6 @@ async function loadStatus(){
 const F=Object.assign({scope:'',issuer:'',priority:'high,medium',q:''},JSON.parse(localStorage.getItem('filters')||'{}'));
 let SOURCES=null;
 const saveFilters=()=>localStorage.setItem('filters',JSON.stringify(F));
-const SCOPES=[['','Todo'],['boe','Estado · BOE'],['dogc','Cataluña · DOGC'],['local','Municipios de Cataluña']];
-const PRIORITIES=[['high','Solo lo principal'],['high,medium','Principal y secundario'],['all','Todo, incluido lo administrativo']];
-const PRIORITY_HELP={high:'leyes, decretos ley; en municipios: ordenanzas, presupuestos y reglamentos',medium:'reales decretos y decretos; en municipios: planeamiento urbanístico'};
 
 async function feed(){
   if(!SOURCES)SOURCES=await api('/api/sources');
@@ -156,36 +267,36 @@ async function feed(){
   const s=STATUS.sync;
   const issuers=SOURCES.issuers||[];
   let h=`<div class="toolbar">
-    <h1 style="font-size:22px;margin-right:auto">Lo que se publica</h1>
-    <button id="sync" ${s.running?'disabled':''}>${s.running?`<span class="spin"></span> Leyendo ${esc(s.current||'')}…`:'Leer boletines (14 días)'}</button>
+    <h1 style="font-size:22px;margin-right:auto">${esc(L.feedTitle)}</h1>
+    <button id="sync" ${s.running?'disabled':''}>${s.running?`<span class="spin"></span> ${esc(L.reading)} ${esc(s.current||'')}…`:esc(L.syncBtn)}</button>
   </div>
   <div class="toolbar" style="gap:8px;flex-wrap:wrap">
-    <label class="small muted" for="scope">Ámbito</label>
-    <select id="scope">${SCOPES.map(o=>`<option value="${o[0]}" ${o[0]===F.scope?'selected':''}>${o[1]}</option>`).join('')}</select>
-    ${F.scope==='local'?`<input id="issuer" list="issuers" placeholder="Ciudad o ente (p. ej. Ajuntament de Barcelona)" value="${esc(F.issuer)}" style="min-width:300px">
+    <label class="small muted" for="scope">${esc(L.scope)}</label>
+    <select id="scope">${L.scopes.map(o=>`<option value="${o[0]}" ${o[0]===F.scope?'selected':''}>${esc(o[1])}</option>`).join('')}</select>
+    ${F.scope==='local'?`<input id="issuer" list="issuers" placeholder="${esc(L.issuerPh)}" value="${esc(F.issuer)}" style="min-width:300px">
       <datalist id="issuers">${issuers.map(e=>`<option value="${esc(e.issuer)}">${e.n}</option>`).join('')}</datalist>`:''}
-    <select id="priority" title="${esc(PRIORITY_HELP[F.priority.split(',').pop()]||'')}">${PRIORITIES.map(o=>`<option value="${o[0]}" ${o[0]===F.priority?'selected':''}>${o[1]}</option>`).join('')}</select>
-    <input id="q" type="search" placeholder="Buscar en títulos" value="${esc(F.q)}" style="min-width:200px">
+    <select id="priority" title="${esc(L.priorityHelp[F.priority.split(',').pop()]||'')}">${L.priorities.map(o=>`<option value="${o[0]}" ${o[0]===F.priority?'selected':''}>${esc(o[1])}</option>`).join('')}</select>
+    <input id="q" type="search" placeholder="${esc(L.searchPh)}" value="${esc(F.q)}" style="min-width:200px">
   </div>`;
-  if(s.error)h+=`<div class="callout" style="margin-bottom:12px"><b>Aviso de la última lectura:</b> ${esc(s.error)}</div>`;
+  if(s.error)h+=`<div class="callout" style="margin-bottom:12px"><b>${esc(L.lastSyncWarning)}</b> ${esc(s.error)}</div>`;
   if(!acts.length){
-    h+=`<div class="card empty">${s.running?'Leyendo los boletines…':'No hay nada con estos filtros. Prueba otro ámbito o pulsa «Leer boletines» para traer las dos últimas semanas.'}</div>`;
+    h+=`<div class="card empty">${esc(s.running?L.readingGazettes:L.empty)}</div>`;
   } else {
     let day=null, open=false;
     for(const a of acts){
       if(a.pub_date!==day){ if(open)h+='</div>'; day=a.pub_date; h+=`<div class="day">${esc(longDate(day))}</div><div class="list">`; open=true; }
       const busy=a.status.startsWith('analyzing'), done=a.status==='analyzed';
-      const sl=L.status(a.status);
+      const sl=statusLabel(a.status);
       const st=sl?`<span class="chip ${sl[0]}">${busy?'<span class="spin"></span> ':''}${esc(sl[1])}</span>`:'';
       const rv=a.review!=='pending'?`<span class="chip ${a.review==='approved'?'c-pos':'c-unk'}">${esc(L.review[a.review]||a.review)}</span>`:'';
       const stage=a.stage?`<span class="chip c-unk">${esc(a.stage)}</span>`:'';
       const file=a.file_title&&a.level==='local'?`<span class="muted">${esc(a.file_title)}</span>`:'';
       h+=`<div class="row"><div><h3><a href="#/a/${esc(a.id)}">${esc(a.title)}</a></h3>
         <div class="sub"><span class="chip c-${esc(a.priority)}">${esc(a.act_type||'?')}</span><span>${esc(a.issuer||a.department)}</span>${stage}${file}${st}${rv}${a.cost_usd?`<span>${usd(a.cost_usd)}</span>`:''}</div></div>
-        <div class="acts">${done||busy?`<a class="btn" href="#/a/${esc(a.id)}">Ver</a>`:`<button class="play primary" data-id="${esc(a.id)}" aria-label="Analizar ${esc(a.title)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Analizar</button>`}</div></div>`;
+        <div class="acts">${done||busy?`<a class="btn" href="#/a/${esc(a.id)}">${esc(L.view)}</a>`:`<button class="play primary" data-id="${esc(a.id)}" aria-label="${esc(L.analyzeAria)}: ${esc(a.title)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>${esc(L.analyze)}</button>`}</div></div>`;
     }
     if(open)h+='</div>';
-    if(acts.length>=500)h+='<p class="muted small">Se muestran las 500 más recientes. Afina con el ámbito o la búsqueda.</p>';
+    if(acts.length>=500)h+=`<p class="muted small">${esc(L.showing500)}</p>`;
   }
   $('#main').innerHTML=h;
   $('#scope').onchange=e=>{F.scope=e.target.value;saveFilters();feed()};
@@ -205,70 +316,72 @@ function poll(){
 // ---------- confirmation with cost ----------
 async function confirmRun(id, steps=['facts','analysis','audit']){
   const d=$('#dlg'), f=$('#dlgform');
-  f.innerHTML='<p><span class="spin"></span> Calculando el coste…</p>'; d.showModal();
+  f.innerHTML=`<p><span class="spin"></span> ${esc(L.computing)}</p>`; d.showModal();
   let e;
-  try{ e=await api(`/api/acts/${encodeURIComponent(id)}/estimate?steps=${steps.join(',')}`) }catch(err){ f.innerHTML=`<p>${esc(err.message)}</p><button>Cerrar</button>`; return }
-  const rows=Object.entries(e.steps).map(([s,v])=>`<tr><td>${L.step[s]}</td><td>${esc(v.provider)} · ${esc(v.model||'')}</td><td>${num(v.tokens_in)} + ${num(v.tokens_out)}</td><td>${usd(v.cost_usd)}</td></tr>`).join('');
+  try{ e=await api(`/api/acts/${encodeURIComponent(id)}/estimate?steps=${steps.join(',')}`) }catch(err){ f.innerHTML=`<p>${esc(err.message)}</p><button>${esc(L.close)}</button>`; return }
+  const rows=Object.entries(e.steps).map(([s,v])=>`<tr><td>${esc(L.step[s])}</td><td>${esc(v.provider)} · ${esc(v.model||'')}</td><td>${num(v.tokens_in)} + ${num(v.tokens_out)}</td><td>${usd(v.cost_usd)}</td></tr>`).join('');
   const noPrice=e.total_usd==null;
-  f.innerHTML=`<h2 style="font-size:18px;margin-bottom:10px">¿Analizar esta norma?</h2>
-   <p class="small muted" style="margin:0 0 10px">Estimación aproximada (tokens de entrada + salida). El texto tiene ${num(e.text_chars)} caracteres${e.text_truncated?' y se cortará por longitud':''}.</p>
-   <table class="t"><thead><tr><th>Paso</th><th>Modelo</th><th>Tokens</th><th>Coste</th></tr></thead><tbody>${rows}</tbody></table>
-   <p style="margin:12px 0 0"><b>Total estimado: ${noPrice?'sin precios configurados':usd(e.total_usd)}</b> · gastado este mes ${usd(e.month_spend.usd)}${e.monthly_limit_usd!=null?` de ${usd(e.monthly_limit_usd)}`:''}</p>
-   ${!e.within_limit?'<div class="callout" style="margin-top:12px"><b>No se puede lanzar:</b> superaría el límite mensual o faltan los precios para comprobarlo (web/.env).</div>':''}
-   ${noPrice&&e.within_limit?'<p class="small muted">Sin precios en web/.env no se puede calcular el gasto en dólares; se registran los tokens.</p>':''}
-   <p class="small muted" style="margin:10px 0 0">Los pasos de prensa y evidencia externa aún no existen: el análisis se basa solo en el texto oficial, así que su confianza será baja.</p>
-   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button value="no">Cancelar</button><button class="primary" value="yes" ${!e.within_limit?'disabled':''}>Analizar</button></div>`;
+  f.innerHTML=`<h2 style="font-size:18px;margin-bottom:10px">${esc(L.confirmTitle)}</h2>
+   <p class="small muted" style="margin:0 0 10px">${esc(L.estimateNote(num(e.text_chars),e.text_truncated))}</p>
+   <table class="t"><thead><tr><th>${esc(L.thStep)}</th><th>${esc(L.thModel)}</th><th>${esc(L.thTokens)}</th><th>${esc(L.thCost)}</th></tr></thead><tbody>${rows}</tbody></table>
+   <p style="margin:12px 0 0"><b>${esc(L.totalEst)}: ${noPrice?esc(L.noPrices):usd(e.total_usd)}</b> · ${esc(L.spentMonth)} ${usd(e.month_spend.usd)}${e.monthly_limit_usd!=null?` ${L.of} ${usd(e.monthly_limit_usd)}`:''}</p>
+   ${!e.within_limit?`<div class="callout" style="margin-top:12px"><b>${esc(L.cannotRun)}</b> ${esc(L.cannotRunWhy)}</div>`:''}
+   ${noPrice&&e.within_limit?`<p class="small muted">${esc(L.noPricesNote)}</p>`:''}
+   <p class="small muted" style="margin:10px 0 0">${esc(L.noPressNote)}</p>
+   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button value="no">${esc(L.cancel)}</button><button class="primary" value="yes" ${!e.within_limit?'disabled':''}>${esc(L.analyze)}</button></div>`;
   d.onclose=async()=>{ if(d.returnValue==='yes'){ try{ await api(`/api/acts/${encodeURIComponent(id)}/analyze`,{method:'POST',body:JSON.stringify({steps})}); }catch(err){ alert(err.message) } await loadStatus(); route(); } };
 }
 
 // ---------- act page ----------
-const cite=(c,found)=>c&&(c.article||c.fragment)?`<div class="cite">${esc(c.article||'')}${c.fragment?` · «${esc(c.fragment)}»`:''} ${found===true?'<span class="ok" title="Fragmento encontrado literalmente en el texto oficial">✓ comprobada</span>':(found===false?'<span class="ko" title="No aparece literalmente en el texto">✗ no encontrada</span>':'')}</div>`:'';
+const cite=(c,found)=>c&&(c.article||c.fragment)?`<div class="cite">${esc(c.article||'')}${c.fragment?` · «${esc(c.fragment)}»`:''} ${found===true?`<span class="ok" title="${esc(L.citeFoundTitle)}">${esc(L.citeFound)}</span>`:(found===false?`<span class="ko" title="${esc(L.citeMissingTitle)}">${esc(L.citeMissing)}</span>`:'')}</div>`:'';
+const lbl=(t,style='')=>`<div class="lbl"${style?` style="${style}"`:''}>${esc(t)}</div>`;
+const para=s=>`<p style="margin:0">${tx(s)}</p>`;
 function factsHTML(f,ver){
   const found=new Map((ver?.citations||[]).map(c=>[c.fragment,c.found]));
-  const blk=(t,arr)=>`<div><div class="lbl">${t}</div>${arr&&arr.length?`<ul class="pts">${arr.map(x=>`<li>${tx(x.text||x.act)}${cite(x.citation,found.get(x.citation?.fragment))}</li>`).join('')}</ul>`:'<p class="muted small" style="margin:0">—</p>'}</div>`;
-  return `<div class="card stack"><h2 style="font-size:17px">Qué dice (hechos del texto)</h2>
+  const blk=(t,arr)=>`<div>${lbl(t)}${arr&&arr.length?`<ul class="pts">${arr.map(x=>`<li>${tx(x.text||x.act)}${cite(x.citation,found.get(x.citation?.fragment))}</li>`).join('')}</ul>`:'<p class="muted small" style="margin:0">—</p>'}</div>`;
+  return `<div class="card stack"><h2 style="font-size:17px">${esc(L.factsTitle)}</h2>
    <p style="margin:0;font-size:17px;font-family:var(--f-head)">${tx(f.plain_summary)}</p>
-   ${f.text_incomplete?'<div class="callout"><b>Texto incompleto:</b> el modelo recibió el texto cortado.</div>':''}
-   ${f.notice_only?'<div class="callout"><b>Solo anuncio:</b> el texto no incluye el contenido de la norma.</div>':''}
-   <div class="grid2">${blk('Qué cambia',f.what_changes)}${blk('A quién afecta',f.who_is_affected)}</div>
-   <div class="grid2">${blk('Calendario',f.timeline)}${blk('Qué modifica o deroga',f.amends_or_repeals)}</div>
-   <div class="grid2">${blk('De qué depende (otras administraciones, reglamentos)',f.dependencies)}
-     <div><div class="lbl">Quién la promueve (según el texto)</div><p style="margin:0">${tx(f.sponsor?.text||'—')}</p>${cite(f.sponsor?.citation,found.get(f.sponsor?.citation?.fragment))}</div></div>
-   <p class="small" style="margin:0"><b>Relevancia de clase: ${esc(L.level[f.class_relevance]||f.class_relevance)}.</b> ${tx(f.relevance_reason)}</p></div>`;
+   ${f.text_incomplete?`<div class="callout"><b>${esc(L.textIncomplete)}</b> ${esc(L.textIncompleteNote)}</div>`:''}
+   ${f.notice_only?`<div class="callout"><b>${esc(L.noticeOnly)}</b> ${esc(L.noticeOnlyNote)}</div>`:''}
+   <div class="grid2">${blk(L.whatChanges,f.what_changes)}${blk(L.whoAffected,f.who_is_affected)}</div>
+   <div class="grid2">${blk(L.timeline,f.timeline)}${blk(L.amends,f.amends_or_repeals)}</div>
+   <div class="grid2">${blk(L.dependsOn,f.dependencies)}
+     <div>${lbl(L.sponsor)}${para(f.sponsor?.text||'—')}${cite(f.sponsor?.citation,found.get(f.sponsor?.citation?.fragment))}</div></div>
+   <p class="small" style="margin:0"><b>${esc(L.classRelevance)}: ${esc(L.level[f.class_relevance]||f.class_relevance)}.</b> ${tx(f.relevance_reason)}</p></div>`;
 }
 function analysisHTML(a,aud){
   const d=a.design_layer||{}, ap=a.applicability_layer||{};
   const scn=['immediate','medium','long'].map(hz=>{const xs=(a.scenarios||[]).filter(e=>e.horizon===hz);if(!xs.length)return'';
-    return `<div class="lbl" style="margin-top:6px">${L.horizon[hz]}</div><div class="grid2">${xs.map(e=>{const q=L.prediction[e.prediction]||L.prediction.mixed;return `<div class="scn"><h4>${esc(e.school)} <span class="chip ${q[0]}">${q[1]}</span></h4><div>${tx(e.mechanism)}</div><div><b>Lo confirmaría:</b> ${tx(e.would_confirm)}</div><div><b>Lo refutaría:</b> ${tx(e.would_refute)}</div></div>`}).join('')}</div>`}).join('');
+    return `${lbl(L.horizon[hz],'margin-top:6px')}<div class="grid2">${xs.map(e=>{const k=PRED_CLASS[e.prediction]?e.prediction:'mixed';return `<div class="scn"><h4>${esc(e.school)} <span class="chip ${PRED_CLASS[k]}">${esc(L.prediction[k])}</span></h4><div>${tx(e.mechanism)}</div><div><b>${esc(L.wouldConfirm)}</b> ${tx(e.would_confirm)}</div><div><b>${esc(L.wouldRefute)}</b> ${tx(e.would_refute)}</div></div>`}).join('')}</div>`}).join('');
   const g=a.effect_by_group||{};
   const sp=a.stored_prediction;
   const au=aud?.own_score;
-  return `<div class="card stack"><h2 style="font-size:17px">Tres capas</h2>
+  return `<div class="card stack"><h2 style="font-size:17px">${esc(L.threeLayers)}</h2>
    <div class="grid3">
-    <div class="tile"><div class="lbl">1 · Diseño</div><div class="v">${d.range?esc(score(d.range[0])+' a '+score(d.range[1])):'no estimable'}</div><div class="small muted">central ${esc(score(d.central))} · confianza ${esc(L.confidence[d.confidence]||d.confidence)}${au?` · auditor ${esc(score(au.central))}`:''}</div><p class="small" style="margin:6px 0 0">${tx(d.rationale)}</p></div>
-    <div class="tile"><div class="lbl">2 · Aplicabilidad</div><div class="v lv-${esc(ap.level)}">${esc(L.level[ap.level]||'—')}</div><p class="small" style="margin:6px 0 0">${tx(ap.rationale)}</p></div>
-    <div class="tile off"><div class="lbl">3 · Efecto real</div><div class="v">pendiente</div><p class="small muted" style="margin:6px 0 0">Se evalúa a los 12 y 24 meses con datos.</p></div>
+    <div class="tile">${lbl(L.design)}<div class="v">${d.range?esc(score(d.range[0])+' '+L.to+' '+score(d.range[1])):esc(L.notEstimable)}</div><div class="small muted">${esc(L.central)} ${esc(score(d.central))} · ${esc(L.confidenceL)} ${esc(L.confidence[d.confidence]||d.confidence)}${au?` · ${esc(L.auditor)} ${esc(score(au.central))}`:''}</div><p class="small" style="margin:6px 0 0">${tx(d.rationale)}</p></div>
+    <div class="tile">${lbl(L.applicability)}<div class="v lv-${esc(ap.level)}">${esc(L.level[ap.level]||'—')}</div><p class="small" style="margin:6px 0 0">${tx(ap.rationale)}</p></div>
+    <div class="tile off">${lbl(L.realEffect)}<div class="v">${esc(L.pending)}</div><p class="small muted" style="margin:6px 0 0">${esc(L.realEffectNote)}</p></div>
    </div>
-   <div class="grid3"><div><div class="lbl">Depende de</div>${bullets(ap.dependencies)}</div><div><div class="lbl">Salidas previsibles</div>${bullets(ap.foreseeable_loopholes)}</div><div><div class="lbl">Resistencias previsibles</div>${bullets(ap.foreseeable_resistance)}</div></div></div>
-  <div class="card stack"><h2 style="font-size:17px">Análisis de clase</h2>
-   <p style="margin:0">${tx(a.neutral_description)}</p>
-   <div class="grid2"><div><div class="lbl">Quién paga</div>${bullets(a.who_pays)}</div><div><div class="lbl">Quién se beneficia</div>${bullets(a.who_benefits)}</div></div>
-   <table class="t"><tbody>${L.groups.map(([t,k])=>`<tr><th style="width:32%">${t}</th><td>${tx(g[k])}</td></tr>`).join('')}</tbody></table>
-   <div class="grid2"><div><div class="lbl">Distribución y poder de negociación</div><p style="margin:0">${tx(a.distribution_and_bargaining_power)}</p></div><div><div class="lbl">Derechos y libertades</div><p style="margin:0">${tx(a.rights_and_freedoms)}</p></div></div>
-   <div class="grid2"><div><div class="lbl" style="color:var(--pos)">Mejor argumento a favor</div><p style="margin:0">${tx(a.best_argument_for)}</p></div><div><div class="lbl" style="color:var(--neg)">Mejor argumento en contra</div><p style="margin:0">${tx(a.best_argument_against)}</p></div></div>
-   <div><div class="lbl">Escenarios por horizonte y escuela</div>${scn}</div>
-   ${sp?`<div class="callout" style="background:var(--accent-soft)"><b style="color:var(--accent)">Predicción guardada.</b> ${tx(sp.indicator)} → ${tx(sp.expected)} (revisar a ${esc((sp.review_at||[]).join(' y '))})</div>`:''}
-   <div class="grid2"><div><div class="lbl">Qué cambiaría la conclusión</div>${bullets(a.what_would_change_conclusion)}</div><div><div class="lbl">Evidencia que haría falta buscar</div>${bullets(a.evidence_needed)}</div></div></div>`;
+   <div class="grid3"><div>${lbl(L.dependsShort)}${bullets(ap.dependencies)}</div><div>${lbl(L.loopholes)}${bullets(ap.foreseeable_loopholes)}</div><div>${lbl(L.resistance)}${bullets(ap.foreseeable_resistance)}</div></div></div>
+  <div class="card stack"><h2 style="font-size:17px">${esc(L.classAnalysis)}</h2>
+   ${para(a.neutral_description)}
+   <div class="grid2"><div>${lbl(L.whoPays)}${bullets(a.who_pays)}</div><div>${lbl(L.whoBenefits)}${bullets(a.who_benefits)}</div></div>
+   <table class="t"><tbody>${L.groups.map(([t,k])=>`<tr><th style="width:32%">${esc(t)}</th><td>${tx(g[k])}</td></tr>`).join('')}</tbody></table>
+   <div class="grid2"><div>${lbl(L.distribution)}${para(a.distribution_and_bargaining_power)}</div><div>${lbl(L.rights)}${para(a.rights_and_freedoms)}</div></div>
+   <div class="grid2"><div>${lbl(L.bestFor,'color:var(--pos)')}${para(a.best_argument_for)}</div><div>${lbl(L.bestAgainst,'color:var(--neg)')}${para(a.best_argument_against)}</div></div>
+   <div>${lbl(L.scenarios)}${scn}</div>
+   ${sp?`<div class="callout" style="background:var(--accent-soft)"><b style="color:var(--accent)">${esc(L.storedPrediction)}</b> ${tx(sp.indicator)} → ${tx(sp.expected)} (${esc(L.reviewAt)} ${esc((sp.review_at||[]).join(' '+L.and+' '))})</div>`:''}
+   <div class="grid2"><div>${lbl(L.wouldChange)}${bullets(a.what_would_change_conclusion)}</div><div>${lbl(L.evidenceNeeded)}${bullets(a.evidence_needed)}</div></div></div>`;
 }
 function auditHTML(x){
   const p=x.own_score||{};
-  return `<div class="card stack"><h2 style="font-size:17px">Auditoría de sesgo (otro modelo)</h2>
-   <p style="margin:0"><b>Su puntuación:</b> ${p.range?esc(score(p.range[0])+' a '+score(p.range[1])):'—'}, central ${esc(score(p.central))} (${esc(L.confidence[p.confidence]||p.confidence)}). ${tx(p.reason)}</p>
-   <div><div class="lbl">Prueba de inversión</div><p style="margin:0">${tx(x.inversion_test)}</p></div>
-   <div class="grid2"><div><div class="lbl">Crítica desde la derecha</div><p style="margin:0">${tx(x.critique_from_right)}</p></div><div><div class="lbl">Crítica desde la izquierda</div><p style="margin:0">${tx(x.critique_from_left)}</p></div></div>
-   <div class="grid2"><div><div class="lbl">Críticas justas</div>${bullets(x.fair_criticisms)}</div><div><div class="lbl">Afirmaciones sin apoyo en los hechos</div>${bullets(x.unsupported_claims)}</div></div>
-   <div class="grid2"><div><div class="lbl">Frases sospechosas de sesgo</div>${bullets(x.suspicious_phrases)}</div><div><div class="lbl">Qué falta</div>${bullets(x.missing)}</div></div>
-   <p class="small muted" style="margin:0">Proponente que dedujo el auditor: ${tx(x.inferred_sponsor)}. Si lo dedujo, la auditoría no es ciega.</p></div>`;
+  return `<div class="card stack"><h2 style="font-size:17px">${esc(L.auditTitle)}</h2>
+   <p style="margin:0"><b>${esc(L.itsScore)}</b> ${p.range?esc(score(p.range[0])+' '+L.to+' '+score(p.range[1])):'—'}, ${esc(L.central)} ${esc(score(p.central))} (${esc(L.confidence[p.confidence]||p.confidence)}). ${tx(p.reason)}</p>
+   <div>${lbl(L.inversion)}${para(x.inversion_test)}</div>
+   <div class="grid2"><div>${lbl(L.fromRight)}${para(x.critique_from_right)}</div><div>${lbl(L.fromLeft)}${para(x.critique_from_left)}</div></div>
+   <div class="grid2"><div>${lbl(L.fair)}${bullets(x.fair_criticisms)}</div><div>${lbl(L.unsupported)}${bullets(x.unsupported_claims)}</div></div>
+   <div class="grid2"><div>${lbl(L.suspicious)}${bullets(x.suspicious_phrases)}</div><div>${lbl(L.missing)}${bullets(x.missing)}</div></div>
+   <p class="small muted" style="margin:0">${esc(L.inferredSponsor)} ${tx(x.inferred_sponsor)}. ${esc(L.notBlind)}</p></div>`;
 }
 
 async function actPage(id){
@@ -276,46 +389,48 @@ async function actPage(id){
   const S=a.steps, busy=a.status.startsWith('analyzing');
   const mock=Object.values(S).some(s=>s.provider==='mock');
   const tile=(k)=>{const s=S[k];const cls=busy&&a.status.endsWith(':'+k)?'run':(s?(s.error?'err':'done'):'');
-    return `<div class="step ${cls}"><b>${L.stepShort[k]}</b>${cls==='run'?'<span class="spin"></span> en marcha':(s?(s.error?`<span class="ko">error</span>`:`${esc(s.model)} · ${num(s.input_tokens)}+${num(s.output_tokens)} tk · ${usd(s.cost_usd)}`):'<span class="muted">sin hacer</span>')}</div>`};
+    return `<div class="step ${cls}"><b>${esc(L.stepShort[k])}</b>${cls==='run'?`<span class="spin"></span> ${esc(L.running)}`:(s?(s.error?`<span class="ko">${esc(L.error)}</span>`:`${esc(s.model)} · ${num(s.input_tokens)}+${num(s.output_tokens)} tk · ${usd(s.cost_usd)}`):`<span class="muted">${esc(L.notDone)}</span>`)}</div>`};
   const total=Object.values(S).reduce((t,s)=>t+(s.cost_usd||0),0);
   const ver=S.verification?.result;
   const ex=a.extra||{};
-  let h=`<p style="margin:0 0 10px"><a href="#/">← Volver a los boletines</a></p>
-  <div class="card stack"><div class="sub" style="margin:0"><span class="chip c-${esc(a.priority)}">${esc(a.act_type)}</span><span>${esc(a.issuer||a.department)}</span>${a.stage?`<span class="chip c-unk">${esc(a.stage)}</span>`:''}<span>${esc(longDate(a.pub_date))}</span><a href="${esc(a.url_html)}" target="_blank" rel="noopener">Texto oficial ↗</a>${a.url_pdf&&a.url_pdf!==a.url_html?`<a href="${esc(a.url_pdf)}" target="_blank" rel="noopener">PDF ↗</a>`:''}${a.eli?`<a href="${esc(a.eli)}" target="_blank" rel="noopener" title="Identificador europeo de legislación">ELI ↗</a>`:''}${ex.cido_file_url?`<a href="${esc(ex.cido_file_url)}" target="_blank" rel="noopener">Expediente ↗</a>`:''}</div>${a.file_title?`<p class="small muted" style="margin:6px 0 0">Expediente: ${esc(a.file_title)}</p>`:''}${ex.has_text==='N'?`<p class="small" style="margin:6px 0 0">⚠ Este anuncio no incluye el texto de la norma (por ejemplo, una aprobación inicial que remite a información pública). El análisis solo podrá trabajar con lo que dice el anuncio.</p>`:''}
+  const link=(u,t,title)=>`<a href="${esc(u)}" target="_blank" rel="noopener"${title?` title="${esc(title)}"`:''}>${esc(t)}</a>`;
+  let h=`<p style="margin:0 0 10px"><a href="#/">${esc(L.back)}</a></p>
+  <div class="card stack"><div class="sub" style="margin:0"><span class="chip c-${esc(a.priority)}">${esc(a.act_type)}</span><span>${esc(a.issuer||a.department)}</span>${a.stage?`<span class="chip c-unk">${esc(a.stage)}</span>`:''}<span>${esc(longDate(a.pub_date))}</span>${link(a.url_html,L.officialText)}${a.url_pdf&&a.url_pdf!==a.url_html?link(a.url_pdf,'PDF ↗'):''}${a.eli?link(a.eli,'ELI ↗',L.eliTitle):''}${ex.cido_file_url?link(ex.cido_file_url,L.file+' ↗'):''}</div>${a.file_title?`<p class="small muted" style="margin:6px 0 0">${esc(L.file)}: ${esc(a.file_title)}</p>`:''}${ex.has_text==='N'?`<p class="small" style="margin:6px 0 0">${esc(L.noTextNotice)}</p>`:''}
    <h1 style="font-size:22px">${esc(a.title)}</h1>
-   ${mock?'<div class="callout"><b>Modo simulado:</b> los resultados de esta ficha son de prueba y no los ha generado ningún modelo. Configura una clave en web/.env.</div>':''}
+   ${mock?`<div class="callout"><b>${esc(L.mockCallout)}</b> ${esc(L.mockCalloutNote)}</div>`:''}
    <div class="steps">${tile('facts')}${tile('analysis')}${tile('audit')}
-    <div class="step"><b>3-4 · Prensa y evidencia</b><span class="muted">versión 2</span></div></div>
+    <div class="step"><b>${esc(L.pressEvidence)}</b><span class="muted">${esc(L.version2)}</span></div></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    ${busy?'<span class="small"><span class="spin"></span> Analizando…</span>':`<button class="primary" id="go">${S.facts?'Volver a analizar todo':'▶ Analizar'}</button>${S.facts&&!S.analysis?'<button id="go2">Seguir: análisis y auditoría</button>':''}${S.analysis?'<button id="go3">Solo repetir la auditoría</button>':''}`}
-    <span class="small muted">Gastado en esta norma: ${usd(total)}</span></div>
-   ${Object.values(S).filter(s=>s.error).map(s=>`<div class="callout"><b>Error en ${esc(L.stepShort[s.step]||s.step)}:</b> ${esc(s.error)}</div>`).join('')}</div>`;
+    ${busy?`<span class="small"><span class="spin"></span> ${esc(L.analyzing)}</span>`:`<button class="primary" id="go">${esc(S.facts?L.reanalyze:L.play)}</button>${S.facts&&!S.analysis?`<button id="go2">${esc(L.continueBtn)}</button>`:''}${S.analysis?`<button id="go3">${esc(L.auditOnly)}</button>`:''}`}
+    <span class="small muted">${esc(L.spentAct)}: ${usd(total)}</span></div>
+   ${Object.values(S).filter(s=>s.error).map(s=>`<div class="callout"><b>${esc(L.errorIn)} ${esc(L.stepShort[s.step]||s.step)}:</b> ${esc(s.error)}</div>`).join('')}</div>`;
   if(ver){
-    h+=`<div class="card"><h2 style="font-size:17px;margin-bottom:8px">Verificación automática</h2>
-     <p style="margin:0">Citas comprobadas literalmente en el texto oficial: <b>${ver.citations_found} de ${ver.citations_total}</b>${ver.citations_pct!=null?` (${ver.citations_pct} %)`:''}.${ver.priority_review?' <span class="chip c-neg">revisión prioritaria</span>':''}</p>
-     ${ver.warnings?.length?`<ul class="pts" style="margin-top:8px">${ver.warnings.map(w=>`<li>${esc(L.warning(w))}</li>`).join('')}</ul>`:''}</div>`;
+    h+=`<div class="card"><h2 style="font-size:17px;margin-bottom:8px">${esc(L.autoVerification)}</h2>
+     <p style="margin:0">${esc(L.citesChecked)}: <b>${ver.citations_found} / ${ver.citations_total}</b>${ver.citations_pct!=null?` (${ver.citations_pct} %)`:''}.${ver.priority_review?` <span class="chip c-neg">${esc(L.priorityReview)}</span>`:''}</p>
+     ${ver.warnings?.length?`<ul class="pts" style="margin-top:8px">${ver.warnings.map(w=>`<li>${esc(warningText(w))}</li>`).join('')}</ul>`:''}</div>`;
   }
   if(S.facts?.result)h+=factsHTML(S.facts.result,ver);
   if(S.analysis?.result)h+=analysisHTML(S.analysis.result,S.audit?.result);
   if(S.audit?.result)h+=auditHTML(S.audit.result);
   if(S.facts){
     const r=a.review;
-    h+=`<div class="card stack"><h2 style="font-size:17px">Revisión humana (paso 8)</h2>
-     <p class="small muted" style="margin:0">Nada se publica sin revisión. Esto queda solo en tu ordenador.</p>
-     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label for="rv" class="small">Estado</label>
-     <select id="rv">${Object.entries(L.review).map(([k,v])=>`<option value="${k}" ${k===r.status?'selected':''}>${v}</option>`).join('')}</select></div>
-     <textarea id="rvn" rows="3" placeholder="Qué has comprobado, qué está mal, qué falta…">${esc(r.note||'')}</textarea>
-     <div><button id="rvs">Guardar revisión</button> <span id="rvok" class="small muted"></span></div></div>`;
+    h+=`<div class="card stack"><h2 style="font-size:17px">${esc(L.humanReview)}</h2>
+     <p class="small muted" style="margin:0">${esc(L.humanReviewNote)}</p>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label for="rv" class="small">${esc(L.reviewStatus)}</label>
+     <select id="rv">${Object.entries(L.review).map(([k,v])=>`<option value="${k}" ${k===r.status?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
+     <textarea id="rvn" rows="3" placeholder="${esc(L.reviewPh)}">${esc(r.note||'')}</textarea>
+     <div><button id="rvs">${esc(L.saveReview)}</button> <span id="rvok" class="small muted"></span></div></div>`;
   }
-  h+=`<details class="card"><summary>Texto de la norma tal como lo recibe el modelo</summary><pre id="txt">Cargando…</pre></details>`;
-  h+=`<details class="card"><summary>Datos en bruto (JSON)</summary><pre>${esc(JSON.stringify(S,null,2))}</pre></details>`;
+  h+=`<details class="card"><summary>${esc(L.rawText)}</summary><pre id="txt">${esc(L.loading)}</pre></details>`;
+  h+=`<details class="card"><summary>${esc(L.rawJson)}</summary><pre>${esc(JSON.stringify(S,null,2))}</pre></details>`;
   $('#main').innerHTML=`<div class="stack">${h}</div>`;
   const eid=encodeURIComponent(a.id);
   const go=$('#go'); if(go)go.onclick=()=>confirmRun(a.id,['facts','analysis','audit']);
   const go2=$('#go2'); if(go2)go2.onclick=()=>confirmRun(a.id,['analysis','audit']);
   const go3=$('#go3'); if(go3)go3.onclick=()=>confirmRun(a.id,['audit']);
-  const rvs=$('#rvs'); if(rvs)rvs.onclick=async()=>{await api(`/api/acts/${eid}/review`,{method:'POST',body:JSON.stringify({status:$('#rv').value,note:$('#rvn').value})});$('#rvok').textContent='Guardado.'};
-  document.querySelector('details>summary')?.parentElement.addEventListener('toggle',async e=>{if(e.target.open&&$('#txt').textContent==='Cargando…')$('#txt').textContent=await api(`/api/acts/${eid}/text`)},{once:true});
+  const rvs=$('#rvs'); if(rvs)rvs.onclick=async()=>{await api(`/api/acts/${eid}/review`,{method:'POST',body:JSON.stringify({status:$('#rv').value,note:$('#rvn').value})});$('#rvok').textContent=L.saved};
+  let loaded=false;
+  document.querySelector('details>summary')?.parentElement.addEventListener('toggle',async e=>{if(e.target.open&&!loaded){loaded=true;$('#txt').textContent=await api(`/api/acts/${eid}/text`)}});
   if(busy)poll();
 }
 
@@ -327,9 +442,10 @@ async function route(quiet){
     else if(h.startsWith('#/n/'))location.hash='#/a/'+h.slice(4);   // old links
     else await feed();
     if(quiet)window.scrollTo(0,sy);
-  }catch(e){$('#main').innerHTML=`<div class="card empty">Error: ${esc(e.message)}</div>`}
+  }catch(e){$('#main').innerHTML=`<div class="card empty">${esc(L.error)}: ${esc(e.message)}</div>`}
 }
 addEventListener('hashchange',()=>{clearTimeout(POLL);route()});
+chrome();
 loadStatus().then(()=>route());
 </script>
 </html>

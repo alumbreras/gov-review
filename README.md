@@ -9,7 +9,7 @@ Citizen democratic monitor. Two sections that share a method:
 
 The pilot analyses and the public procurement section are kept private until they have been reviewed by a person.
 
-Status: early, exploratory. Content and UI are in Spanish; code is in English.
+Status: early, exploratory. The UI is available in English and Spanish; the pilot content is in Spanish.
 
 ## License
 

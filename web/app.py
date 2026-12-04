@@ -17,6 +17,7 @@ import pipeline
 import sources
 
 HERE = Path(__file__).parent
+VIEWER = HERE.parent / 'laws' / 'viewer'   # hand-written pilot briefs; not part of the public repo
 app = FastAPI(title='gov-review · legal acts')
 db.init()
 
@@ -75,7 +76,7 @@ def _act_or_404(id_):
 @app.get('/api/status')
 def status():
     return dict(main=llm.public('main'), audit=llm.public('audit'), month_spend=db.month_spend(),
-                monthly_limit_usd=llm.env_float('MONTHLY_LIMIT_USD'), sync=SYNC)
+                monthly_limit_usd=llm.env_float('MONTHLY_LIMIT_USD'), sync=SYNC, has_viewer=VIEWER.is_dir())
 
 
 @app.post('/api/sync')
@@ -141,7 +142,6 @@ def review(id_: str, r: ReviewRequest):
     return db.get_act(id_)['review']
 
 
-VIEWER = HERE.parent / 'laws' / 'viewer'      # hand-written pilot analyses; not part of the public repo
 if VIEWER.is_dir():
     app.mount('/viewer', StaticFiles(directory=VIEWER, html=True), name='viewer')
 app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')

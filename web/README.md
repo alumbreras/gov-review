@@ -1,9 +1,10 @@
 # gov-review · web app (v0.2)
 
 Reads official gazettes (Spain's BOE, Catalonia's DOGC and Catalan local regulations) and, only when you press
-**▶ Analizar** on an act, calls a language model to extract facts with verbatim citations, run a class analysis
+**▶ Analyze** on an act, calls a language model to extract facts with verbatim citations, run a class analysis
 in three layers and audit it for bias with a second model.
-Local, single-user tool (listens on 127.0.0.1 only). Nothing is published. The UI is in Spanish for now.
+Local, single-user tool (listens on 127.0.0.1 only). Nothing is published. The UI is available in English and
+Spanish (it follows the browser language; switch it in the header).
 
 ## Run
 ```bash
@@ -19,7 +20,7 @@ Open http://127.0.0.1:8800. Without a key it runs in **mock mode**: the gazettes
    would exceed it.
 3. The audit should use a different model (`PROVIDER_AUDIT`, `MODEL_AUDIT`).
 4. An open model served locally (Ollama, vLLM, llama.cpp) works with `PROVIDER=local` and `LOCAL_BASE_URL`.
-5. `OUTPUT_LANGUAGE` sets the language of the generated analyses (default: Spanish).
+5. `OUTPUT_LANGUAGE` sets the language of the generated analyses (default: English).
 
 ## Sources (configurable)
 Sources live in `sources.yaml`: URLs, field mapping and priority rules. Each one uses an adapter from
@@ -45,9 +46,10 @@ For local acts the model sees the council's name, which may reveal who governs.
 - `pipeline.py`: steps 2 (facts with verbatim citations), 5 (class analysis in three layers), 6 (audit with
   another model) and 7 (code verification: every quoted fragment is searched verbatim in the official text).
 - `prompts/`: instructions for each step, derived from `laws/RUBRIC.md`. Editable.
+- `static/index.html`: the whole UI. All user-facing strings are in the `I18N` object; add a language there.
 - `llm.py`: single interface for any OpenAI-compatible API; records tokens and cost per step.
 - `db.py`: SQLite in `data/gov.db` (acts, steps, reviews).
-- `/viewer/`: the pilot's hand-written analyses, as they are.
+- `/viewer/`: the pilot's hand-written briefs, only if `laws/viewer/` exists locally (not in the public repo).
 
 ## Limits of this version
 - No press or external evidence yet (steps 3 and 4): analysis confidence is forced to «low».
