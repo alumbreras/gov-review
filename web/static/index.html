@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitor democrático · Leyes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Same tokens as the pilot viewer: ink, cool paper, indigo accent, pink (loses) / teal (gains). */
+:root{
+  --bg:#F5F6F8; --panel:#FFFFFF; --ink:#151823; --ink2:#4A5163; --ink3:#767D90; --line:#DDE0E7;
+  --accent:#3547B8; --accent-soft:#E6E9F8; --neg:#B0294F; --neg-soft:#F8E3EA; --pos:#12776F; --pos-soft:#DDF1EE;
+  --unk:#6B7385; --unk-soft:#E8EAEF; --warn:#8A5A00; --warn-soft:#FBF0D6;
+  --f-head:'Space Grotesk',system-ui,sans-serif; --f-body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0E1117; --panel:#161A23; --ink:#ECEEF4; --ink2:#B4BAC9; --ink3:#8990A3; --line:#2A3040;
+  --accent:#8C9BFF; --accent-soft:#232A4F; --neg:#FF8FAE; --neg-soft:#3A1B27; --pos:#5ED1C6; --pos-soft:#14332F;
+  --unk:#A0A7B8; --unk-soft:#262B38; --warn:#F2C260; --warn-soft:#3A2D10; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body)}
+a{color:var(--accent)}
+h1,h2,h3{font-family:var(--f-head);line-height:1.2;margin:0;text-wrap:balance}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hwrap{max-width:1100px;margin:0 auto;padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.brand{font-family:var(--f-head);font-weight:700;font-size:18px;text-decoration:none;color:var(--ink)}
+.brand span{color:var(--ink3);font-weight:500}
+.tabs{display:flex;gap:4px}.tabs a{padding:6px 10px;border-radius:7px;text-decoration:none;color:var(--ink2);font-size:14px}
+.tabs a[aria-current="true"]{background:var(--accent-soft);color:var(--ink)}
+.spacer{flex:1}
+.status{font-size:13px;color:var(--ink2);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;white-space:nowrap}
+.c-high{background:var(--accent-soft);color:var(--accent)}.c-medium{background:var(--unk-soft);color:var(--ink2)}
+.c-low,.c-hidden{background:transparent;color:var(--ink3);border:1px solid var(--line)}
+.c-pos{background:var(--pos-soft);color:var(--pos)}.c-neg{background:var(--neg-soft);color:var(--neg)}.c-unk{background:var(--unk-soft);color:var(--unk)}
+.c-warn{background:var(--warn-soft);color:var(--warn)}
+button,.btn{font:inherit;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--ink3)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{filter:brightness(1.08)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select,textarea,input{font:inherit;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 10px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.day{font-family:var(--f-head);font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3);margin:22px 0 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.list{border:1px solid var(--line);border-radius:10px;overflow:hidden}.list .row:last-child{border-bottom:0}
+.row h3{font-family:var(--f-body);font-size:15px;font-weight:500;line-height:1.35}
+.row h3 a{color:var(--ink);text-decoration:none}.row h3 a:hover{text-decoration:underline}
+.sub{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--ink3);margin-top:5px}
+.acts{display:flex;gap:8px;align-items:center}
+.play{display:inline-flex;gap:6px;align-items:center}
+.play svg{width:12px;height:12px}
+.muted{color:var(--ink3)}.small{font-size:13px}
+.callout{background:var(--warn-soft);border-radius:8px;padding:12px 14px;font-size:14px}
+.callout b{color:var(--warn)}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;color:var(--ink3);margin:0 0 6px}
+ul.pts{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:6px}
+.cite{font-size:12.5px;color:var(--ink3);margin-top:2px}
+.ok{color:var(--pos);font-weight:600}.ko{color:var(--neg);font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.tile .v{font-family:var(--f-head);font-size:20px;font-weight:600}
+.tile.off{border-style:dashed}.tile.off .v{color:var(--ink3)}
+.lv-high{color:var(--pos)}.lv-medium{color:var(--warn)}.lv-low{color:var(--neg)}
+.scn{border:1px solid var(--line);border-radius:8px;padding:12px;font-size:14px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.scn h4{margin:0;font-family:var(--f-head);font-size:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.steps{display:flex;gap:8px;flex-wrap:wrap}
+.step{border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;min-width:140px}
+.step b{display:block;font-family:var(--f-head);font-size:14px}
+.step.done{border-color:var(--pos)}.step.err{border-color:var(--neg)}.step.run{border-color:var(--accent)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:20px;max-width:520px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgb(0 0 0 / .35)}
+table.t{border-collapse:collapse;width:100%;font-size:14px}table.t td,table.t th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.t th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3);font-weight:600}
+pre{white-space:pre-wrap;font-size:12px;background:var(--unk-soft);padding:12px;border-radius:8px;max-height:420px;overflow:auto}
+details>summary{cursor:pointer;font-weight:600}
+.empty{padding:40px 20px;text-align:center;color:var(--ink2)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-1px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:760px){.grid2,.grid3{grid-template-columns:1fr}.row{grid-template-columns:1fr}.hwrap{padding:10px 14px}.wrap{padding:14px}}
+</style>
+
+<header><div class="hwrap">
+  <a class="brand" href="#/">Monitor democrático <span>· leyes</span></a>
+  <nav class="tabs"><a href="#/" id="t-feed">Boletines</a><a href="/viewer/" target="_blank" rel="noopener">Fichas del piloto ↗</a></nav>
+  <div class="spacer"></div>
+  <div class="status" id="status"></div>
+</div></header>
+<main class="wrap" id="main"><div class="empty">Cargando…</div></main>
+
+<dialog id="dlg"><form method="dialog" id="dlgform"></form></dialog>
+
+<script>
+// UI text is Spanish for now; code identifiers are English. Strings shown to the user live in L (labels).
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(!r.ok){let m=r.status+'';try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.headers.get('content-type')?.includes('json')?r.json():r.text()};
+const LOCALE='es-ES';
+const usd=v=>v==null?'—':(v<0.01&&v>0?'< 0,01 $':v.toLocaleString(LOCALE,{style:'currency',currency:'USD',maximumFractionDigits:3}));
+const num=v=>(v??0).toLocaleString(LOCALE);
+const score=v=>typeof v==='number'?(v>0?'+':'')+String(v).replace('.',','):'—';
+const longDate=s=>new Date(s+'T12:00').toLocaleDateString(LOCALE,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+// Claim tags come in English from the model; shown in Spanish.
+const TAGS={'[FACT]':'[HECHO]','[INFERENCE]':'[INFERENCIA]','[JUDGMENT]':'[VALORACIÓN]'};
+const tx=s=>esc(String(s??'').replace(/\[(FACT|INFERENCE|JUDGMENT)\]/g,m=>TAGS[m]));
+const bullets=a=>Array.isArray(a)&&a.length?`<ul class="pts">${a.map(x=>`<li>${tx(typeof x==='string'?x:JSON.stringify(x))}</li>`).join('')}</ul>`:'<p class="muted small" style="margin:0">—</p>';
+
+const L={
+  level:{high:'alta',medium:'media',low:'baja'},
+  confidence:{high:'alta',medium:'media',low:'baja'},
+  review:{pending:'pendiente',approved:'aprobada',returned:'devuelta',discarded:'descartada'},
+  step:{facts:'2 · Hechos del texto',analysis:'5 · Análisis de clase',audit:'6 · Auditoría (otro modelo)',verification:'7 · Verificación'},
+  stepShort:{facts:'2 · Hechos',analysis:'5 · Análisis',audit:'6 · Auditoría'},
+  horizon:{immediate:'Inmediato (0-12 meses)',medium:'Medio (1-5 años)',long:'Largo (más de 5 años)'},
+  prediction:{favorable:['c-pos','favorable'],unfavorable:['c-neg','contraria'],mixed:['c-unk','mixta']},
+  groups:[['Asalariados','wage_earners'],['Precarios y desempleados','precarious_and_unemployed'],['Autónomos y pequeños propietarios','self_employed_and_small_owners'],['Gran propiedad y capital','large_property_and_capital'],['Administración pública','public_administration']],
+  status(s){if(s==='analyzed')return['c-pos','analizada'];if(s==='facts_only')return['c-unk','solo hechos'];
+    if(s.startsWith('analyzing'))return['c-high','analizando'+(s.includes(':')?': '+(L.stepShort[s.split(':')[1]]||''):'')];
+    if(s.startsWith('error'))return['c-neg','error'+(s.includes(':')?' en '+(L.stepShort[s.split(':')[1]]||s.split(':')[1]):'')];return null},
+  warning(w){switch(w.code){
+    case'invalid_range':return'El rango de diseño no es válido (debe ser [mín, máx] dentro de -2..+2).';
+    case'central_out_of_range':return'El valor central queda fuera del rango.';
+    case'confidence_lowered':return`El modelo propuso confianza «${L.confidence[w.proposed]||w.proposed}»; se rebaja a «baja» porque no hay evidencia externa leída en origen.`;
+    case'auditor_disagrees':return`El auditor puntúa ${score(w.auditor)} frente a ${score(w.analysis)} del análisis: revisión prioritaria.`;
+    default:return w.text||w.code}},
+};
+let STATUS=null, POLL=null;
+
+async function loadStatus(){
+  STATUS=await api('/api/status');
+  const m=STATUS.main, g=STATUS.month_spend, s=STATUS.sync;
+  const prov=m.provider==='mock'?'<span class="chip c-warn" title="Sin clave de API: los análisis son de prueba">modo simulado</span>':`<span class="chip c-high">${esc(m.provider)} · ${esc(m.model||'?')}</span>`;
+  const lim=STATUS.monthly_limit_usd!=null?` de ${usd(STATUS.monthly_limit_usd)}`:'';
+  $('#status').innerHTML=`${prov}${!m.ready?`<span class="chip c-neg">${esc(m.reason)}</span>`:''}<span title="Gasto del mes en llamadas a modelos">Gasto del mes: <b>${usd(g.usd)}</b>${lim}</span>${s.running?`<span><span class="spin"></span> Leyendo ${esc(s.current||'')} ${s.done}/${s.total}</span>`:''}`;
+  return STATUS;
+}
+
+// ---------- feed ----------
+// Filters are stored in the browser. «scope»: '' (all) | 'boe' | 'dogc' | 'local'.
+const F=Object.assign({scope:'',issuer:'',priority:'high,medium',q:''},JSON.parse(localStorage.getItem('filters')||'{}'));
+let SOURCES=null;
+const saveFilters=()=>localStorage.setItem('filters',JSON.stringify(F));
+const SCOPES=[['','Todo'],['boe','Estado · BOE'],['dogc','Cataluña · DOGC'],['local','Municipios de Cataluña']];
+const PRIORITIES=[['high','Solo lo principal'],['high,medium','Principal y secundario'],['all','Todo, incluido lo administrativo']];
+const PRIORITY_HELP={high:'leyes, decretos ley; en municipios: ordenanzas, presupuestos y reglamentos',medium:'reales decretos y decretos; en municipios: planeamiento urbanístico'};
+
+async function feed(){
+  if(!SOURCES)SOURCES=await api('/api/sources');
+  const qs=new URLSearchParams({priority:F.priority});
+  if(F.scope==='local'){qs.set('level','local'); if(F.issuer)qs.set('issuer',F.issuer);} else if(F.scope)qs.set('source',F.scope);
+  if(F.q)qs.set('q',F.q);
+  const acts=await api('/api/acts?'+qs);
+  const s=STATUS.sync;
+  const issuers=SOURCES.issuers||[];
+  let h=`<div class="toolbar">
+    <h1 style="font-size:22px;margin-right:auto">Lo que se publica</h1>
+    <button id="sync" ${s.running?'disabled':''}>${s.running?`<span class="spin"></span> Leyendo ${esc(s.current||'')}…`:'Leer boletines (14 días)'}</button>
+  </div>
+  <div class="toolbar" style="gap:8px;flex-wrap:wrap">
+    <label class="small muted" for="scope">Ámbito</label>
+    <select id="scope">${SCOPES.map(o=>`<option value="${o[0]}" ${o[0]===F.scope?'selected':''}>${o[1]}</option>`).join('')}</select>
+    ${F.scope==='local'?`<input id="issuer" list="issuers" placeholder="Ciudad o ente (p. ej. Ajuntament de Barcelona)" value="${esc(F.issuer)}" style="min-width:300px">
+      <datalist id="issuers">${issuers.map(e=>`<option value="${esc(e.issuer)}">${e.n}</option>`).join('')}</datalist>`:''}
+    <select id="priority" title="${esc(PRIORITY_HELP[F.priority.split(',').pop()]||'')}">${PRIORITIES.map(o=>`<option value="${o[0]}" ${o[0]===F.priority?'selected':''}>${o[1]}</option>`).join('')}</select>
+    <input id="q" type="search" placeholder="Buscar en títulos" value="${esc(F.q)}" style="min-width:200px">
+  </div>`;
+  if(s.error)h+=`<div class="callout" style="margin-bottom:12px"><b>Aviso de la última lectura:</b> ${esc(s.error)}</div>`;
+  if(!acts.length){
+    h+=`<div class="card empty">${s.running?'Leyendo los boletines…':'No hay nada con estos filtros. Prueba otro ámbito o pulsa «Leer boletines» para traer las dos últimas semanas.'}</div>`;
+  } else {
+    let day=null, open=false;
+    for(const a of acts){
+      if(a.pub_date!==day){ if(open)h+='</div>'; day=a.pub_date; h+=`<div class="day">${esc(longDate(day))}</div><div class="list">`; open=true; }
+      const busy=a.status.startsWith('analyzing'), done=a.status==='analyzed';
+      const sl=L.status(a.status);
+      const st=sl?`<span class="chip ${sl[0]}">${busy?'<span class="spin"></span> ':''}${esc(sl[1])}</span>`:'';
+      const rv=a.review!=='pending'?`<span class="chip ${a.review==='approved'?'c-pos':'c-unk'}">${esc(L.review[a.review]||a.review)}</span>`:'';
+      const stage=a.stage?`<span class="chip c-unk">${esc(a.stage)}</span>`:'';
+      const file=a.file_title&&a.level==='local'?`<span class="muted">${esc(a.file_title)}</span>`:'';
+      h+=`<div class="row"><div><h3><a href="#/a/${esc(a.id)}">${esc(a.title)}</a></h3>
+        <div class="sub"><span class="chip c-${esc(a.priority)}">${esc(a.act_type||'?')}</span><span>${esc(a.issuer||a.department)}</span>${stage}${file}${st}${rv}${a.cost_usd?`<span>${usd(a.cost_usd)}</span>`:''}</div></div>
+        <div class="acts">${done||busy?`<a class="btn" href="#/a/${esc(a.id)}">Ver</a>`:`<button class="play primary" data-id="${esc(a.id)}" aria-label="Analizar ${esc(a.title)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Analizar</button>`}</div></div>`;
+    }
+    if(open)h+='</div>';
+    if(acts.length>=500)h+='<p class="muted small">Se muestran las 500 más recientes. Afina con el ámbito o la búsqueda.</p>';
+  }
+  $('#main').innerHTML=h;
+  $('#scope').onchange=e=>{F.scope=e.target.value;saveFilters();feed()};
+  $('#priority').onchange=e=>{F.priority=e.target.value;saveFilters();feed()};
+  const iss=$('#issuer'); if(iss)iss.onchange=e=>{F.issuer=e.target.value.trim();saveFilters();feed()};
+  let tq=null; $('#q').oninput=e=>{clearTimeout(tq);tq=setTimeout(()=>{F.q=e.target.value.trim();saveFilters();feed().then(()=>{const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length)})},400)};
+  $('#sync').onclick=async()=>{await api('/api/sync',{method:'POST',body:JSON.stringify({days:14})});SOURCES=null;await loadStatus();feed();poll()};
+  document.querySelectorAll('.play').forEach(b=>b.onclick=()=>confirmRun(b.dataset.id));
+  if(s.running||acts.some(a=>a.status.startsWith('analyzing')))poll();
+}
+
+function poll(){
+  clearTimeout(POLL);
+  POLL=setTimeout(async()=>{await loadStatus();route(true)},2500);
+}
+
+// ---------- confirmation with cost ----------
+async function confirmRun(id, steps=['facts','analysis','audit']){
+  const d=$('#dlg'), f=$('#dlgform');
+  f.innerHTML='<p><span class="spin"></span> Calculando el coste…</p>'; d.showModal();
+  let e;
+  try{ e=await api(`/api/acts/${encodeURIComponent(id)}/estimate?steps=${steps.join(',')}`) }catch(err){ f.innerHTML=`<p>${esc(err.message)}</p><button>Cerrar</button>`; return }
+  const rows=Object.entries(e.steps).map(([s,v])=>`<tr><td>${L.step[s]}</td><td>${esc(v.provider)} · ${esc(v.model||'')}</td><td>${num(v.tokens_in)} + ${num(v.tokens_out)}</td><td>${usd(v.cost_usd)}</td></tr>`).join('');
+  const noPrice=e.total_usd==null;
+  f.innerHTML=`<h2 style="font-size:18px;margin-bottom:10px">¿Analizar esta norma?</h2>
+   <p class="small muted" style="margin:0 0 10px">Estimación aproximada (tokens de entrada + salida). El texto tiene ${num(e.text_chars)} caracteres${e.text_truncated?' y se cortará por longitud':''}.</p>
+   <table class="t"><thead><tr><th>Paso</th><th>Modelo</th><th>Tokens</th><th>Coste</th></tr></thead><tbody>${rows}</tbody></table>
+   <p style="margin:12px 0 0"><b>Total estimado: ${noPrice?'sin precios configurados':usd(e.total_usd)}</b> · gastado este mes ${usd(e.month_spend.usd)}${e.monthly_limit_usd!=null?` de ${usd(e.monthly_limit_usd)}`:''}</p>
+   ${!e.within_limit?'<div class="callout" style="margin-top:12px"><b>No se puede lanzar:</b> superaría el límite mensual o faltan los precios para comprobarlo (web/.env).</div>':''}
+   ${noPrice&&e.within_limit?'<p class="small muted">Sin precios en web/.env no se puede calcular el gasto en dólares; se registran los tokens.</p>':''}
+   <p class="small muted" style="margin:10px 0 0">Los pasos de prensa y evidencia externa aún no existen: el análisis se basa solo en el texto oficial, así que su confianza será baja.</p>
+   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button value="no">Cancelar</button><button class="primary" value="yes" ${!e.within_limit?'disabled':''}>Analizar</button></div>`;
+  d.onclose=async()=>{ if(d.returnValue==='yes'){ try{ await api(`/api/acts/${encodeURIComponent(id)}/analyze`,{method:'POST',body:JSON.stringify({steps})}); }catch(err){ alert(err.message) } await loadStatus(); route(); } };
+}
+
+// ---------- act page ----------
+const cite=(c,found)=>c&&(c.article||c.fragment)?`<div class="cite">${esc(c.article||'')}${c.fragment?` · «${esc(c.fragment)}»`:''} ${found===true?'<span class="ok" title="Fragmento encontrado literalmente en el texto oficial">✓ comprobada</span>':(found===false?'<span class="ko" title="No aparece literalmente en el texto">✗ no encontrada</span>':'')}</div>`:'';
+function factsHTML(f,ver){
+  const found=new Map((ver?.citations||[]).map(c=>[c.fragment,c.found]));
+  const blk=(t,arr)=>`<div><div class="lbl">${t}</div>${arr&&arr.length?`<ul class="pts">${arr.map(x=>`<li>${tx(x.text||x.act)}${cite(x.citation,found.get(x.citation?.fragment))}</li>`).join('')}</ul>`:'<p class="muted small" style="margin:0">—</p>'}</div>`;
+  return `<div class="card stack"><h2 style="font-size:17px">Qué dice (hechos del texto)</h2>
+   <p style="margin:0;font-size:17px;font-family:var(--f-head)">${tx(f.plain_summary)}</p>
+   ${f.text_incomplete?'<div class="callout"><b>Texto incompleto:</b> el modelo recibió el texto cortado.</div>':''}
+   ${f.notice_only?'<div class="callout"><b>Solo anuncio:</b> el texto no incluye el contenido de la norma.</div>':''}
+   <div class="grid2">${blk('Qué cambia',f.what_changes)}${blk('A quién afecta',f.who_is_affected)}</div>
+   <div class="grid2">${blk('Calendario',f.timeline)}${blk('Qué modifica o deroga',f.amends_or_repeals)}</div>
+   <div class="grid2">${blk('De qué depende (otras administraciones, reglamentos)',f.dependencies)}
+     <div><div class="lbl">Quién la promueve (según el texto)</div><p style="margin:0">${tx(f.sponsor?.text||'—')}</p>${cite(f.sponsor?.citation,found.get(f.sponsor?.citation?.fragment))}</div></div>
+   <p class="small" style="margin:0"><b>Relevancia de clase: ${esc(L.level[f.class_relevance]||f.class_relevance)}.</b> ${tx(f.relevance_reason)}</p></div>`;
+}
+function analysisHTML(a,aud){
+  const d=a.design_layer||{}, ap=a.applicability_layer||{};
+  const scn=['immediate','medium','long'].map(hz=>{const xs=(a.scenarios||[]).filter(e=>e.horizon===hz);if(!xs.length)return'';
+    return `<div class="lbl" style="margin-top:6px">${L.horizon[hz]}</div><div class="grid2">${xs.map(e=>{const q=L.prediction[e.prediction]||L.prediction.mixed;return `<div class="scn"><h4>${esc(e.school)} <span class="chip ${q[0]}">${q[1]}</span></h4><div>${tx(e.mechanism)}</div><div><b>Lo confirmaría:</b> ${tx(e.would_confirm)}</div><div><b>Lo refutaría:</b> ${tx(e.would_refute)}</div></div>`}).join('')}</div>`}).join('');
+  const g=a.effect_by_group||{};
+  const sp=a.stored_prediction;
+  const au=aud?.own_score;
+  return `<div class="card stack"><h2 style="font-size:17px">Tres capas</h2>
+   <div class="grid3">
+    <div class="tile"><div class="lbl">1 · Diseño</div><div class="v">${d.range?esc(score(d.range[0])+' a '+score(d.range[1])):'no estimable'}</div><div class="small muted">central ${esc(score(d.central))} · confianza ${esc(L.confidence[d.confidence]||d.confidence)}${au?` · auditor ${esc(score(au.central))}`:''}</div><p class="small" style="margin:6px 0 0">${tx(d.rationale)}</p></div>
+    <div class="tile"><div class="lbl">2 · Aplicabilidad</div><div class="v lv-${esc(ap.level)}">${esc(L.level[ap.level]||'—')}</div><p class="small" style="margin:6px 0 0">${tx(ap.rationale)}</p></div>
+    <div class="tile off"><div class="lbl">3 · Efecto real</div><div class="v">pendiente</div><p class="small muted" style="margin:6px 0 0">Se evalúa a los 12 y 24 meses con datos.</p></div>
+   </div>
+   <div class="grid3"><div><div class="lbl">Depende de</div>${bullets(ap.dependencies)}</div><div><div class="lbl">Salidas previsibles</div>${bullets(ap.foreseeable_loopholes)}</div><div><div class="lbl">Resistencias previsibles</div>${bullets(ap.foreseeable_resistance)}</div></div></div>
+  <div class="card stack"><h2 style="font-size:17px">Análisis de clase</h2>
+   <p style="margin:0">${tx(a.neutral_description)}</p>
+   <div class="grid2"><div><div class="lbl">Quién paga</div>${bullets(a.who_pays)}</div><div><div class="lbl">Quién se beneficia</div>${bullets(a.who_benefits)}</div></div>
+   <table class="t"><tbody>${L.groups.map(([t,k])=>`<tr><th style="width:32%">${t}</th><td>${tx(g[k])}</td></tr>`).join('')}</tbody></table>
+   <div class="grid2"><div><div class="lbl">Distribución y poder de negociación</div><p style="margin:0">${tx(a.distribution_and_bargaining_power)}</p></div><div><div class="lbl">Derechos y libertades</div><p style="margin:0">${tx(a.rights_and_freedoms)}</p></div></div>
+   <div class="grid2"><div><div class="lbl" style="color:var(--pos)">Mejor argumento a favor</div><p style="margin:0">${tx(a.best_argument_for)}</p></div><div><div class="lbl" style="color:var(--neg)">Mejor argumento en contra</div><p style="margin:0">${tx(a.best_argument_against)}</p></div></div>
+   <div><div class="lbl">Escenarios por horizonte y escuela</div>${scn}</div>
+   ${sp?`<div class="callout" style="background:var(--accent-soft)"><b style="color:var(--accent)">Predicción guardada.</b> ${tx(sp.indicator)} → ${tx(sp.expected)} (revisar a ${esc((sp.review_at||[]).join(' y '))})</div>`:''}
+   <div class="grid2"><div><div class="lbl">Qué cambiaría la conclusión</div>${bullets(a.what_would_change_conclusion)}</div><div><div class="lbl">Evidencia que haría falta buscar</div>${bullets(a.evidence_needed)}</div></div></div>`;
+}
+function auditHTML(x){
+  const p=x.own_score||{};
+  return `<div class="card stack"><h2 style="font-size:17px">Auditoría de sesgo (otro modelo)</h2>
+   <p style="margin:0"><b>Su puntuación:</b> ${p.range?esc(score(p.range[0])+' a '+score(p.range[1])):'—'}, central ${esc(score(p.central))} (${esc(L.confidence[p.confidence]||p.confidence)}). ${tx(p.reason)}</p>
+   <div><div class="lbl">Prueba de inversión</div><p style="margin:0">${tx(x.inversion_test)}</p></div>
+   <div class="grid2"><div><div class="lbl">Crítica desde la derecha</div><p style="margin:0">${tx(x.critique_from_right)}</p></div><div><div class="lbl">Crítica desde la izquierda</div><p style="margin:0">${tx(x.critique_from_left)}</p></div></div>
+   <div class="grid2"><div><div class="lbl">Críticas justas</div>${bullets(x.fair_criticisms)}</div><div><div class="lbl">Afirmaciones sin apoyo en los hechos</div>${bullets(x.unsupported_claims)}</div></div>
+   <div class="grid2"><div><div class="lbl">Frases sospechosas de sesgo</div>${bullets(x.suspicious_phrases)}</div><div><div class="lbl">Qué falta</div>${bullets(x.missing)}</div></div>
+   <p class="small muted" style="margin:0">Proponente que dedujo el auditor: ${tx(x.inferred_sponsor)}. Si lo dedujo, la auditoría no es ciega.</p></div>`;
+}
+
+async function actPage(id){
+  const a=await api('/api/acts/'+encodeURIComponent(id));
+  const S=a.steps, busy=a.status.startsWith('analyzing');
+  const mock=Object.values(S).some(s=>s.provider==='mock');
+  const tile=(k)=>{const s=S[k];const cls=busy&&a.status.endsWith(':'+k)?'run':(s?(s.error?'err':'done'):'');
+    return `<div class="step ${cls}"><b>${L.stepShort[k]}</b>${cls==='run'?'<span class="spin"></span> en marcha':(s?(s.error?`<span class="ko">error</span>`:`${esc(s.model)} · ${num(s.input_tokens)}+${num(s.output_tokens)} tk · ${usd(s.cost_usd)}`):'<span class="muted">sin hacer</span>')}</div>`};
+  const total=Object.values(S).reduce((t,s)=>t+(s.cost_usd||0),0);
+  const ver=S.verification?.result;
+  const ex=a.extra||{};
+  let h=`<p style="margin:0 0 10px"><a href="#/">← Volver a los boletines</a></p>
+  <div class="card stack"><div class="sub" style="margin:0"><span class="chip c-${esc(a.priority)}">${esc(a.act_type)}</span><span>${esc(a.issuer||a.department)}</span>${a.stage?`<span class="chip c-unk">${esc(a.stage)}</span>`:''}<span>${esc(longDate(a.pub_date))}</span><a href="${esc(a.url_html)}" target="_blank" rel="noopener">Texto oficial ↗</a>${a.url_pdf&&a.url_pdf!==a.url_html?`<a href="${esc(a.url_pdf)}" target="_blank" rel="noopener">PDF ↗</a>`:''}${a.eli?`<a href="${esc(a.eli)}" target="_blank" rel="noopener" title="Identificador europeo de legislación">ELI ↗</a>`:''}${ex.cido_file_url?`<a href="${esc(ex.cido_file_url)}" target="_blank" rel="noopener">Expediente ↗</a>`:''}</div>${a.file_title?`<p class="small muted" style="margin:6px 0 0">Expediente: ${esc(a.file_title)}</p>`:''}${ex.has_text==='N'?`<p class="small" style="margin:6px 0 0">⚠ Este anuncio no incluye el texto de la norma (por ejemplo, una aprobación inicial que remite a información pública). El análisis solo podrá trabajar con lo que dice el anuncio.</p>`:''}
+   <h1 style="font-size:22px">${esc(a.title)}</h1>
+   ${mock?'<div class="callout"><b>Modo simulado:</b> los resultados de esta ficha son de prueba y no los ha generado ningún modelo. Configura una clave en web/.env.</div>':''}
+   <div class="steps">${tile('facts')}${tile('analysis')}${tile('audit')}
+    <div class="step"><b>3-4 · Prensa y evidencia</b><span class="muted">versión 2</span></div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    ${busy?'<span class="small"><span class="spin"></span> Analizando…</span>':`<button class="primary" id="go">${S.facts?'Volver a analizar todo':'▶ Analizar'}</button>${S.facts&&!S.analysis?'<button id="go2">Seguir: análisis y auditoría</button>':''}${S.analysis?'<button id="go3">Solo repetir la auditoría</button>':''}`}
+    <span class="small muted">Gastado en esta norma: ${usd(total)}</span></div>
+   ${Object.values(S).filter(s=>s.error).map(s=>`<div class="callout"><b>Error en ${esc(L.stepShort[s.step]||s.step)}:</b> ${esc(s.error)}</div>`).join('')}</div>`;
+  if(ver){
+    h+=`<div class="card"><h2 style="font-size:17px;margin-bottom:8px">Verificación automática</h2>
+     <p style="margin:0">Citas comprobadas literalmente en el texto oficial: <b>${ver.citations_found} de ${ver.citations_total}</b>${ver.citations_pct!=null?` (${ver.citations_pct} %)`:''}.${ver.priority_review?' <span class="chip c-neg">revisión prioritaria</span>':''}</p>
+     ${ver.warnings?.length?`<ul class="pts" style="margin-top:8px">${ver.warnings.map(w=>`<li>${esc(L.warning(w))}</li>`).join('')}</ul>`:''}</div>`;
+  }
+  if(S.facts?.result)h+=factsHTML(S.facts.result,ver);
+  if(S.analysis?.result)h+=analysisHTML(S.analysis.result,S.audit?.result);
+  if(S.audit?.result)h+=auditHTML(S.audit.result);
+  if(S.facts){
+    const r=a.review;
+    h+=`<div class="card stack"><h2 style="font-size:17px">Revisión humana (paso 8)</h2>
+     <p class="small muted" style="margin:0">Nada se publica sin revisión. Esto queda solo en tu ordenador.</p>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label for="rv" class="small">Estado</label>
+     <select id="rv">${Object.entries(L.review).map(([k,v])=>`<option value="${k}" ${k===r.status?'selected':''}>${v}</option>`).join('')}</select></div>
+     <textarea id="rvn" rows="3" placeholder="Qué has comprobado, qué está mal, qué falta…">${esc(r.note||'')}</textarea>
+     <div><button id="rvs">Guardar revisión</button> <span id="rvok" class="small muted"></span></div></div>`;
+  }
+  h+=`<details class="card"><summary>Texto de la norma tal como lo recibe el modelo</summary><pre id="txt">Cargando…</pre></details>`;
+  h+=`<details class="card"><summary>Datos en bruto (JSON)</summary><pre>${esc(JSON.stringify(S,null,2))}</pre></details>`;
+  $('#main').innerHTML=`<div class="stack">${h}</div>`;
+  const eid=encodeURIComponent(a.id);
+  const go=$('#go'); if(go)go.onclick=()=>confirmRun(a.id,['facts','analysis','audit']);
+  const go2=$('#go2'); if(go2)go2.onclick=()=>confirmRun(a.id,['analysis','audit']);
+  const go3=$('#go3'); if(go3)go3.onclick=()=>confirmRun(a.id,['audit']);
+  const rvs=$('#rvs'); if(rvs)rvs.onclick=async()=>{await api(`/api/acts/${eid}/review`,{method:'POST',body:JSON.stringify({status:$('#rv').value,note:$('#rvn').value})});$('#rvok').textContent='Guardado.'};
+  document.querySelector('details>summary')?.parentElement.addEventListener('toggle',async e=>{if(e.target.open&&$('#txt').textContent==='Cargando…')$('#txt').textContent=await api(`/api/acts/${eid}/text`)},{once:true});
+  if(busy)poll();
+}
+
+async function route(quiet){
+  const h=location.hash||'#/';
+  const sy=window.scrollY;
+  try{
+    if(h.startsWith('#/a/'))await actPage(decodeURIComponent(h.slice(4)));
+    else if(h.startsWith('#/n/'))location.hash='#/a/'+h.slice(4);   // old links
+    else await feed();
+    if(quiet)window.scrollTo(0,sy);
+  }catch(e){$('#main').innerHTML=`<div class="card empty">Error: ${esc(e.message)}</div>`}
+}
+addEventListener('hashchange',()=>{clearTimeout(POLL);route()});
+loadStatus().then(()=>route());
+</script>
+</html>

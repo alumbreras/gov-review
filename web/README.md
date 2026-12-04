@@ -1,0 +1,58 @@
+# gov-review · web app (v0.2)
+
+Reads official gazettes (Spain's BOE, Catalonia's DOGC and Catalan local regulations) and, only when you press
+**▶ Analizar** on an act, calls a language model to extract facts with verbatim citations, run a class analysis
+in three layers and audit it for bias with a second model.
+Local, single-user tool (listens on 127.0.0.1 only). Nothing is published. The UI is in Spanish for now.
+
+## Run
+```bash
+python3 -m venv web/.venv && web/.venv/bin/pip install fastapi uvicorn openai pyyaml pypdf
+web/.venv/bin/uvicorn app:app --app-dir web --host 127.0.0.1 --port 8800
+```
+Open http://127.0.0.1:8800. Without a key it runs in **mock mode**: the gazettes are real, the analyses are fake.
+
+## Use a real model
+1. Copy `web/.env.example` to `web/.env`.
+2. Set your key (`OPENAI_API_KEY`, `DEEPSEEK_API_KEY` or `OPENROUTER_API_KEY`), `MODEL`, the provider's prices
+   per million tokens and `MONTHLY_LIMIT_USD`. With a limit and prices, the app will not start anything that
+   would exceed it.
+3. The audit should use a different model (`PROVIDER_AUDIT`, `MODEL_AUDIT`).
+4. An open model served locally (Ollama, vLLM, llama.cpp) works with `PROVIDER=local` and `LOCAL_BASE_URL`.
+5. `OUTPUT_LANGUAGE` sets the language of the generated analyses (default: Spanish).
+
+## Sources (configurable)
+Sources live in `sources.yaml`: URLs, field mapping and priority rules. Each one uses an adapter from
+`sources/` with two methods, `list_acts(since, until)` and `text(act)`, returning acts with a common schema
+(prefixed id, source, jurisdiction, level, issuer, act_type, stage, lang, ELI…).
+
+| Source | Adapter | Covers | Text |
+|---|---|---|---|
+| BOE | `boe` | Spain, national level (section I) | BOE XML |
+| DOGC | `socrata` (generic, works for other Socrata portals) | Generalitat de Catalunya | Akoma Ntoso, Spanish version |
+| CIDO | `cido` | Regulation notices from the 947 municipalities of Catalonia, with their stage | BOPB PDF; other gazettes, HTML |
+
+To add another region, country or city: one entry in `sources.yaml` and, if the format is new, an adapter.
+Standard identifiers and formats are used where they exist (ELI, Akoma Ntoso, ISO territory codes) so that
+equivalent acts can be linked across countries later.
+
+Known limits: local decisions that never go through a gazette (council resolutions, motions) and decisions *not*
+to do something do not appear in any feed. Initial approvals are often just a notice without the text.
+For local acts the model sees the council's name, which may reveal who governs.
+
+## Pieces
+- `sources/`: one adapter per gazette. Cache in `data/cache/`.
+- `pipeline.py`: steps 2 (facts with verbatim citations), 5 (class analysis in three layers), 6 (audit with
+  another model) and 7 (code verification: every quoted fragment is searched verbatim in the official text).
+- `prompts/`: instructions for each step, derived from `leyes/RUBRICA.md`. Editable.
+- `llm.py`: single interface for any OpenAI-compatible API; records tokens and cost per step.
+- `db.py`: SQLite in `data/gov.db` (acts, steps, reviews).
+- `/viewer/`: the pilot's hand-written analyses, as they are.
+
+## Limits of this version
+- No press or external evidence yet (steps 3 and 4): analysis confidence is forced to «low».
+- Very long texts (omnibus decrees) are cut at 150,000 characters; the page says so.
+- Priority comes from simple rules in `sources.yaml` (act type, stage, title); no semantic filter yet.
+
+## License
+AGPL-3.0-or-later. See [`../LICENSE`](../LICENSE) and the root [`README.md`](../README.md) for the content license.

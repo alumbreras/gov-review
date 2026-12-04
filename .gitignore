@@ -1,0 +1,13 @@
+# Secrets and local data
+.env
+.venv/
+__pycache__/
+.DS_Store
+web/data/
+
+# Not public yet: pending human review (see CLAUDE.md, «Verificación humana antes de publicar nada»)
+/contratos/
+/leyes/*
+!/leyes/RUBRICA.md
+/CLAUDE.md
+/.claude/

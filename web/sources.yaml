@@ -1,0 +1,87 @@
+# Sources of legal acts. Adding a region, a country or a city = adding an entry here.
+# If the format is new, you also need an adapter in web/sources/<type>.py (a class with list_acts() and text()).
+#
+# Jurisdictions: hierarchical codes based on ISO 3166 (country) and ISO 3166-2 (region). Municipalities hang from
+# their region and are identified by the name of the publishing body (e.g. «Ajuntament de Barcelona»).
+# Normalised levels: supranational | national | regional | local.
+
+jurisdictions:
+  ES:    {name: España, level: national}
+  ES-CT: {name: Cataluña, level: regional, parent: ES}
+  # FR:  {name: France, level: national}               # future example: Légifrance (also uses ELI)
+  # EU:  {name: European Union, level: supranational}  # future example: EUR-Lex (ELI + Akoma Ntoso)
+
+# Priority: the first matching rule wins; if none matches, «default_priority».
+# Each rule compares a field of the act (act_type, stage, title, file_title...) against an exact list (in / not_in)
+# or a regular expression (regex, case-insensitive). «hidden» = not shown by default.
+# Values inside the rules are the source's own wording (Spanish, Catalan...): they are data, not code.
+
+sources:
+  - id: boe
+    name: BOE
+    type: boe
+    enabled: true
+    jurisdiction: ES
+    level: national
+    lang: es
+    config:
+      summary_url: https://www.boe.es/datosabiertos/api/boe/sumario/{date:%Y%m%d}
+      xml_url: https://www.boe.es/diario_boe/xml.php?id={id}
+      html_url: https://www.boe.es/diario_boe/txt.php?id={id}
+      sections: ['1']
+    priority:
+      - {field: origin, not_in: [Estatal], priority: hidden}     # regional laws republished in the BOE
+      - {field: title, regex: '^corrección de errores', priority: low}
+      - {field: act_type, in: [Ley Orgánica, Ley, Real Decreto-ley, Real Decreto Legislativo], priority: high}
+      - {field: act_type, in: [Real Decreto], priority: medium}
+    default_priority: low
+
+  - id: dogc
+    name: DOGC
+    type: socrata
+    enabled: true
+    jurisdiction: ES-CT
+    level: regional
+    lang: es            # we request the Spanish text; the DOGC publishes both versions
+    config:
+      url: https://analisi.transparenciacatalunya.cat/resource/n6hn-rmy7.json
+      date_field: data_de_publicaci_del_diari
+      fields:             # act field: dataset field (url.* = subfield url)
+        local_id: n_mero_de_control
+        title: t_tol_de_la_norma_es
+        act_type: rang_de_norma
+        official_number: n_mero_de_diari
+        url_html: url_es_formato_html.url
+        url_text: url_es_format_xml.url
+        eli: url_ltima_versi_format_html.url
+      id_prefix: DOGC
+      text_format: akoma_ntoso
+    priority:
+      - {field: title, regex: '^correcci', priority: low}
+      - {field: act_type, in: [Llei, Decret llei, Decret legislatiu], priority: high}
+      - {field: act_type, in: [Decret], priority: medium}
+    default_priority: low
+
+  - id: cido
+    name: Normativa local de Cataluña (CIDO)
+    type: cido
+    enabled: true
+    jurisdiction: ES-CT
+    level: local
+    lang: ca
+    config:
+      url: https://api.diba.cat/dadesobertes/cido/v1/normatives-locals-documents
+      id_prefix: CIDO
+      page_size: 500
+      file_batch_size: 100
+      # How to get the text depending on the notice's host. {id} = notice number in the original URL.
+      text_by_host:
+        bop.diba.cat: {pdf: 'https://bop.diba.cat/anunci/descarrega-pdf/{id}', id_regex: '/anunci/(\d+)'}
+    priority:
+      - {field: stage, in: [Sense efecte, Correcció d'errades, Exposició al públic, Pròrroga d'exposició al públic,
+                            Aprovació inicial de modificació pressupostària, Aprovació definitiva de modificació pressupostària,
+                            Informació pública del compte general], priority: low}
+      - {field: file_title, regex: 'cartipàs|conveni|padrons|calendari fiscal|estatuts|protecció civil|subvencions', priority: low}
+      - {field: file_title, regex: 'ordenan|pressupost|reglament', priority: high}
+      - {field: file_title, regex: 'planejament|pla general|poum|pla d.ordenació|pla especial|pla director', priority: medium}
+    default_priority: low
