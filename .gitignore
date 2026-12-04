@@ -10,3 +10,4 @@ web/data/
 /laws/*
 !/laws/RUBRIC.md
 /.claude/
+/scripts/deploy.local.env

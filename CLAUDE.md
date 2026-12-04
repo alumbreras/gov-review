@@ -36,6 +36,10 @@ Status: drafts and qualitative exploration. The public repository only holds the
   `web/data/`. Do not move anything out of those without human review and explicit permission: they contain
   unverified drafts, indications about real companies and documents with personal data.
 - Do not bypass CAPTCHAs or Cloudflare.
+- **Issues:** GitHub Issues with the same labels as the maintainer's other projects (`priority:*`, `backend`,
+  `frontend`, `infrastructure`, `needs-decision`, `epic`, `rfc`…) plus `llm`, `sources`, `method`, `security`.
+  The repo is public: issues in English, no private data, no unverified claims about real people or companies,
+  and no internal cloud project ids.
 
 ## Data and sources (verified)
 - BOE direct download works (`curl https://www.boe.es/diario_boe/xml.php?id=BOE-A-AAAA-NNNN`
@@ -54,9 +58,11 @@ Status: drafts and qualitative exploration. The public repository only holds the
 
 ## Structure
 - Licenses: code AGPL-3.0-or-later (`LICENSE`); content CC BY-SA 4.0 (`LICENSE-content`). See `README.md`.
-- `web/`: local web app v0.2 (FastAPI + SQLite). Reads BOE, DOGC and Catalan local regulations (sources in
+- `web/`: local web app v0.2 (FastAPI + PostgreSQL, or SQLite with no `DATABASE_URL`). Reads BOE, DOGC and Catalan local regulations (sources in
   `web/sources.yaml`, adapters in `web/sources/`) and analyses on demand with an LLM; see `web/README.md`.
   Own venv in `web/.venv/`. Keys only in `web/.env` (never committed); never read them or copy them from other projects.
+- `scripts/deploy_cloud.sh`: Cloud Run + Cloud SQL + IAP deployment, dry run by default (`--apply STEP` runs a
+  step); private settings in `scripts/deploy.local.env` (git-ignored). See `web/README.md`, «Deploy».
 - `laws/`: `RUBRIC.md` (the analysis method, public). Local only: pilot briefs, media list, results, three layers
   per brief (`capas/`, JSON) and the static viewer (`viewer/`, served by the web app at `/viewer/`).
 - `procurement/`: procurement project (scripts, cases, requests, mocks), local only. Own venv in `.venv/`.

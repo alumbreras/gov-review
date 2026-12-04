@@ -76,7 +76,7 @@ def _act_or_404(id_):
 @app.get('/api/status')
 def status():
     return dict(main=llm.public('main'), audit=llm.public('audit'), month_spend=db.month_spend(),
-                monthly_limit_usd=llm.env_float('MONTHLY_LIMIT_USD'), sync=SYNC, has_viewer=VIEWER.is_dir())
+                monthly_limit_usd=llm.env_float('MONTHLY_LIMIT_USD'), sync=SYNC, has_viewer=VIEWER.is_dir(), database=db.backend())
 
 
 @app.post('/api/sync')

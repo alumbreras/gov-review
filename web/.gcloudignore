@@ -1,0 +1,11 @@
+# Files Cloud Build must never receive (gcloud builds submit ignores .dockerignore).
+.gcloudignore
+.git
+.env
+.env.*
+!.env.example
+.venv/
+data/
+__pycache__/
+*.pyc
+.DS_Store
