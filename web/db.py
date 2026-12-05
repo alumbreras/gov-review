@@ -152,8 +152,9 @@ def save_act(a):
     row = [json.dumps(a.get(k) or JSON_FIELDS[k](), ensure_ascii=False) if k in JSON_FIELDS else (a.get(k) or '')
            for k in FIELDS]
     with connect(write=True) as c:
+        updates = ', '.join(f'{k}=excluded.{k}' for k in FIELDS if k != 'id')
         c.execute(_sql(f"""insert into acts({','.join(FIELDS)}) values({','.join('?' * len(FIELDS))})
-                           on conflict(id) do update set {', '.join(f'{k}=excluded.{k}' for k in FIELDS if k != 'id')}"""),
+                           on conflict(id) do update set {updates}"""),
                   row)
 
 
@@ -166,7 +167,7 @@ def list_acts(priorities=None, source=None, level=None, jurisdiction=None, issue
     q = 'select * from acts where 1=1'
     args = []
     if priorities:
-        q += ' and priority in (%s)' % ','.join('?' * len(priorities))
+        q += f" and priority in ({','.join('?' * len(priorities))})"
         args += list(priorities)
     for col, v in (('source', source), ('level', level), ('issuer', issuer)):
         if v:
@@ -186,8 +187,9 @@ def list_acts(priorities=None, source=None, level=None, jurisdiction=None, issue
         costs, reviews = {}, {}
         if ids:
             marks = ','.join('?' * len(ids))
-            costs = {r['act_id']: (round(r['c'], 6) if r['c'] is not None else None) for r in
-                     _all(c, f'select act_id, sum(cost_usd) c from steps where act_id in ({marks}) group by act_id', ids)}
+            cost_rows = _all(c, f'select act_id, sum(cost_usd) c from steps where act_id in ({marks}) group by act_id',
+                             ids)
+            costs = {r['act_id']: (round(r['c'], 6) if r['c'] is not None else None) for r in cost_rows}
             reviews = {r['act_id']: r['status'] for r in
                        _all(c, f'select act_id, status from reviews where act_id in ({marks})', ids)}
     for r in rows:
@@ -228,7 +230,8 @@ def save_step(act_id, step, provider, model, result=None, error=None, tokens_in=
     with connect(write=True) as c:
         c.execute(_sql("""insert into steps(act_id, step, provider, model, result, error, input_tokens, output_tokens,
                           cost_usd) values(?,?,?,?,?,?,?,?,?)"""),
-                  (act_id, step, provider, model, json.dumps(result, ensure_ascii=False) if result is not None else None,
+                  (act_id, step, provider, model,
+                   json.dumps(result, ensure_ascii=False) if result is not None else None,
                    error, tokens_in, tokens_out, cost))
 
 

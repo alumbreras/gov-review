@@ -44,4 +44,5 @@ def public():
     """Sources and jurisdictions for the web selector."""
     c = config()
     return dict(jurisdictions=c.get('jurisdictions', {}),
-                sources=[{k: s.get(k) for k in ('id', 'name', 'jurisdiction', 'level', 'enabled')} for s in c['sources']])
+                sources=[{k: s.get(k) for k in ('id', 'name', 'jurisdiction', 'level', 'enabled')}
+                         for s in c['sources']])

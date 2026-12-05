@@ -6,8 +6,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
-import llm  # noqa: F401  (loads web/.env, so DATABASE_URL can live there)
 import db
+import llm  # noqa: F401  (loads web/.env at import, so DATABASE_URL can live there; db reads it at call time)
 
 
 def main():
@@ -31,7 +31,7 @@ def main():
             rows = [tuple(r[k] for k in cols) for r in s.execute(f'select {",".join(cols)} from {table}')]
             before = c.execute(f'select count(*) n from {table}').fetchone()['n']
             # SQLite stores UTC 'YYYY-MM-DD HH:MM:SS' without zone: mark it as UTC
-            vals = ','.join(f"(%s::text || '+00')::timestamptz" if k in ('created', 'updated') else '%s' for k in cols)
+            vals = ','.join("(%s::text || '+00')::timestamptz" if k in ('created', 'updated') else '%s' for k in cols)
             with c.cursor() as cur:
                 cur.executemany(f'insert into {table}({",".join(cols)}) values({vals}) '
                                 f'on conflict({keys[table]}) do nothing', rows)

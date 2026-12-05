@@ -43,7 +43,10 @@ def config(role='main'):
     suffix = '_AUDIT' if role == 'audit' else ''
     provider = os.environ.get('PROVIDER' + suffix) or os.environ.get('PROVIDER') or ''
     if not provider:
-        provider = 'deepseek' if os.environ.get('DEEPSEEK_API_KEY') else ('openai' if os.environ.get('OPENAI_API_KEY') else 'mock')
+        if os.environ.get('DEEPSEEK_API_KEY'):
+            provider = 'deepseek'
+        else:
+            provider = 'openai' if os.environ.get('OPENAI_API_KEY') else 'mock'
     if provider == 'mock':
         return dict(provider='mock', model='mock', ready=True, price_input=0, price_output=0)
     p = PRESETS.get(provider)
@@ -90,11 +93,14 @@ def _create(client, cfg, messages, max_tokens):
         except openai.BadRequestError as e:
             msg = str(e)
             if 'temperature' in msg and 'temperature' in kw:
-                kw.pop('temperature'); continue
+                kw.pop('temperature')
+                continue
             if 'reasoning_effort' in msg and 'reasoning_effort' in kw:
-                kw.pop('reasoning_effort'); continue
+                kw.pop('reasoning_effort')
+                continue
             if "'max_tokens'" in msg and 'max_tokens' in kw:
-                kw['max_completion_tokens'] = kw.pop('max_tokens'); continue
+                kw['max_completion_tokens'] = kw.pop('max_tokens')
+                continue
             raise
     return client.chat.completions.create(**kw)
 
@@ -123,6 +129,6 @@ def call(system, user_input, role='main', mock=None, max_tokens=8000):
             return obj, dict(provider=cfg['provider'], model=cfg['model'], tokens_in=tin, tokens_out=tout,
                              cost=cost(cfg, tin, tout))
         except json.JSONDecodeError as e:
-            messages += [{'role': 'assistant', 'content': text[:4000]},
-                         {'role': 'user', 'content': f'The answer is not valid JSON ({e}). Return only the JSON object.'}]
+            retry = f'The answer is not valid JSON ({e}). Return only the JSON object.'
+            messages += [{'role': 'assistant', 'content': text[:4000]}, {'role': 'user', 'content': retry}]
     raise LLMError('The model did not return valid JSON after two attempts')

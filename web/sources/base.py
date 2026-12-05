@@ -14,9 +14,9 @@ An adapter turns a source (official gazette, API, dataset) into acts with a comm
 Downloaded documents are untrusted data: we only extract text, nothing is ever executed.
 """
 import hashlib
-import os
 import html
 import io
+import os
 import re
 import time
 import urllib.error
@@ -120,7 +120,18 @@ def html_text(raw):
     t = re.sub(r'(?i)<(br|/p|/div|/li|/h\d|/tr)\b[^>]*>', '\n', t)
     t = re.sub(r'<[^>]+>', ' ', t)
     t = html.unescape(t)
-    return '\n'.join(s for s in (re.sub(r'[ \t\xa0]+', ' ', l).strip() for l in t.splitlines()) if s)
+    return '\n'.join(s for s in (re.sub(r'[ \t\xa0]+', ' ', line).strip() for line in t.splitlines()) if s)
+
+
+def _akoma_ntoso_lines(block, local):
+    """Headings (as '## …') and paragraphs of one Akoma Ntoso block, in document order."""
+    for el in block.iter():
+        tag = local(el.tag)
+        if tag not in ('heading', 'num', 'docTitle', 'p'):
+            continue
+        s = re.sub(r'\s+', ' ', ''.join(el.itertext())).strip()
+        if s:
+            yield s if tag == 'p' else '## ' + s
 
 
 def akoma_ntoso_text(raw):
@@ -130,18 +141,7 @@ def akoma_ntoso_text(raw):
     local = lambda tag: tag.rsplit('}', 1)[-1]
     body = next((e for e in root.iter() if local(e.tag) in ('body', 'mainBody')), root)
     front = [e for e in root.iter() if local(e.tag) in ('preface', 'preamble')]
-    lines = []
-    for block in front + [body]:
-        for el in block.iter():
-            tag = local(el.tag)
-            if tag in ('heading', 'num', 'docTitle'):
-                s = re.sub(r'\s+', ' ', ''.join(el.itertext())).strip()
-                if s:
-                    lines.append('## ' + s)
-            elif tag == 'p':
-                s = re.sub(r'\s+', ' ', ''.join(el.itertext())).strip()
-                if s:
-                    lines.append(s)
+    lines = [line for block in front + [body] for line in _akoma_ntoso_lines(block, local)]
     if not lines:
         # DOGC variant: the text comes as escaped HTML inside an attribute of <content>.
         for el in body.iter():
