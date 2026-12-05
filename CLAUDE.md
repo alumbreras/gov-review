@@ -136,5 +136,6 @@ that cannot measure must abort, never report zero.
 - `laws/`: `RUBRIC.md` (the analysis method, public). Local only: pilot briefs, media list, results, three layers
   per brief (`capas/`, JSON) and the static viewer (`viewer/`, served by the web app at `/viewer/`).
 - `procurement/`: procurement project (scripts, cases, requests, mocks), local only. Own venv in `.venv/`.
+- `docs/`: project documents (`market-analysis.md`: similar initiatives worldwide).
 - `common/`: `PROCESS-SPEC.md`, the end-to-end process specification. Pending: unified brief schema, editorial
   rules, stack.
