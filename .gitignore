@@ -11,3 +11,5 @@ web/data/
 !/laws/RUBRIC.md
 /.claude/
 /scripts/deploy.local.env
+# OAuth client downloads from the Google Cloud console (they contain the client secret)
+client_secret*.json
