@@ -171,6 +171,11 @@ def exists(id_):
         return _one(c, 'select 1 as x from acts where id=?', (id_,)) is not None
 
 
+def _like_literal(s):
+    """Escapes LIKE wildcards in user input (used with escape '\\'), so '_' and '%' match themselves."""
+    return s.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+
+
 def list_acts(priorities=None, source=None, level=None, jurisdiction=None, issuer=None, search=None, limit=500):
     q = 'select * from acts where 1=1'
     args = []
@@ -182,12 +187,13 @@ def list_acts(priorities=None, source=None, level=None, jurisdiction=None, issue
             q += f' and {col}=?'
             args.append(v)
     if jurisdiction:                       # includes child jurisdictions (ES includes ES-CT)
-        q += ' and (jurisdiction=? or jurisdiction like ?)'
-        args += [jurisdiction, jurisdiction + '-%']
+        q += " and (jurisdiction=? or jurisdiction like ? escape '\\')"
+        args += [jurisdiction, _like_literal(jurisdiction) + '-%']
     if search:
         like = 'ilike' if is_pg() else 'like'      # SQLite LIKE is already case-insensitive for ASCII
-        q += f' and (title {like} ? or issuer {like} ? or file_title {like} ?)'
-        args += ['%' + search + '%'] * 3
+        q += ''.join(f" {'and (' if i == 0 else 'or'} {col} {like} ? escape '\\'"
+                     for i, col in enumerate(('title', 'issuer', 'file_title'))) + ')'
+        args += ['%' + _like_literal(search) + '%'] * 3
     q += f' order by pub_date desc, {PRIORITY_ORDER}, id desc limit ?'
     with connect() as c:
         rows = _all(c, q, args + [limit])

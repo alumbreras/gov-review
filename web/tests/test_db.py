@@ -83,3 +83,12 @@ def test_issuers_counts_local_acts(fresh_db):
     db.save_act(make_act('n1'))
     assert db.issuers() == [{'issuer': 'Ajuntament de Badalona', 'jurisdiction': 'ES-CT', 'n': 2}]
 
+
+def test_search_treats_wildcards_literally(fresh_db):
+    db.save_act(make_act('under', title='Ley_1 de prueba'))
+    db.save_act(make_act('other', title='Leyx1 sin guion bajo'))
+    db.save_act(make_act('pct', title='Rebaja del 10% del IVA'))
+    ids = lambda q: sorted(a['id'] for a in db.list_acts(search=q))
+    assert ids('Ley_1') == ['under']           # '_' is not "any character"
+    assert ids('%') == ['pct']                 # '%' is not "anything"
+    assert ids('ley') == ['other', 'under']
