@@ -5,12 +5,19 @@ vLLM/Ollama/llama.cpp…) plus «mock», which calls nobody and lets you try the
 """
 import json
 import os
+import sys
 from pathlib import Path
 
 ENV = Path(__file__).parent / '.env'
 
 
 def _load_env():
+    # Never under pytest (unless a test opts in with GOV_REVIEW_DOTENV=1), and never with GOV_REVIEW_DOTENV=0:
+    # web/.env holds real keys and the real DATABASE_URL. This guard lives here, not in conftest, so it also holds
+    # with `pytest --noconftest` or a runner that imports a test module on its own.
+    flag = os.environ.get('GOV_REVIEW_DOTENV')
+    if flag == '0' or ('pytest' in sys.modules and flag != '1'):
+        return
     if ENV.exists():
         for line in ENV.read_text().splitlines():
             line = line.strip()

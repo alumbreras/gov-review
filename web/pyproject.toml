@@ -1,0 +1,6 @@
+# Tooling only: the app is not packaged. Lint config is in /ruff.toml. See CLAUDE.md, «Engineering policies».
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers -p no:cacheprovider -m 'not integration'"
+markers = ["integration: needs a real service (network, PostgreSQL, a paid LLM); never runs in CI"]

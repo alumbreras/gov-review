@@ -4,11 +4,13 @@ import datetime as dt
 import json
 import os
 import sqlite3
+import sys
 import threading
 from contextlib import contextmanager
 from pathlib import Path
 
-PATH = Path(__file__).parent / 'data' / 'gov.db'
+DEFAULT_PATH = Path(__file__).parent / 'data' / 'gov.db'
+PATH = DEFAULT_PATH
 _lock = threading.Lock()     # SQLite allows a single writer
 _pool = None
 
@@ -61,6 +63,10 @@ PRIORITY_ORDER = "case priority when 'high' then 0 when 'medium' then 1 when 'lo
 
 
 def is_pg():
+    # Under pytest, never PostgreSQL unless a test opts in explicitly: a test must not write to a real database
+    # even if DATABASE_URL leaked into the environment (see CLAUDE.md, «Testing lessons»).
+    if 'pytest' in sys.modules and os.environ.get('GOV_REVIEW_TEST_PG') != '1':
+        return False
     return os.environ.get('DATABASE_URL', '').startswith(('postgres://', 'postgresql://'))
 
 
@@ -89,6 +95,8 @@ def connect(write=False):
         with _get_pool().connection() as c:
             yield c
         return
+    if PATH == DEFAULT_PATH and 'pytest' in sys.modules:
+        raise RuntimeError('refusing to use web/data/gov.db under pytest: point db.PATH at a temporary file')
     PATH.parent.mkdir(parents=True, exist_ok=True)
     if write:
         _lock.acquire()

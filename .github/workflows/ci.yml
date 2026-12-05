@@ -1,0 +1,27 @@
+name: ci
+# Same gates as scripts/ci.sh (CLAUDE.md, «Gates»). Python 3.12 as in web/Dockerfile, 3.9 as the local venv.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        python: ['3.9', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: web/requirements*.txt
+      - run: pip install -r web/requirements.txt -r web/requirements-dev.txt
+      - run: PY="$(command -v python)" ./scripts/ci.sh

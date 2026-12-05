@@ -9,3 +9,7 @@ data/
 __pycache__/
 *.pyc
 .DS_Store
+# Development only
+tests/
+pyproject.toml
+requirements-dev.txt

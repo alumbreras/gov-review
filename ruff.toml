@@ -1,0 +1,16 @@
+# Lint for the whole repository (web/ and scripts/). See CLAUDE.md, «Gates».
+line-length = 120
+target-version = "py39"          # web/.venv is Python 3.9 locally; the container runs 3.12
+extend-exclude = ["web/data", "procurement", "laws"]
+
+[lint]
+# E/W pycodestyle, F pyflakes, I import order, B bugbear, UP pyupgrade, C901 complexity
+select = ["E", "W", "F", "I", "B", "UP", "C901"]
+# E731: short local lambdas are the house style for one-line helpers
+ignore = ["E731"]
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.isort]
+known-first-party = ["db", "llm", "pipeline", "sources", "app", "conftest"]

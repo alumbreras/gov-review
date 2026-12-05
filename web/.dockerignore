@@ -9,3 +9,7 @@ __pycache__/
 .DS_Store
 Dockerfile
 .dockerignore
+# Development only: tests and their tooling
+tests/
+pyproject.toml
+requirements-dev.txt
