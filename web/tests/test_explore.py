@@ -1,6 +1,7 @@
 """Act explorer: embeddings per act, the 2D map and search by meaning. Mock embeddings (hashed words), a fake
 OpenAI client where the call shape matters; no network."""
 import types
+from contextlib import contextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -56,6 +57,30 @@ def test_the_map_needs_a_few_acts_and_fits_in_the_unit_square():
     assert all(0 <= p['x'] <= 1 and 0 <= p['y'] <= 1 for p in pts)
     assert {'title', 'jurisdiction', 'act_type', 'priority', 'pub_date'} <= set(pts[0])
 
+
+class _PgLike:
+    """Exposes only what a psycopg connection has: execute and cursor, no executemany."""
+    def __init__(self, c):
+        self._c = c
+
+    def execute(self, *a):
+        return self._c.execute(*a)
+
+    def cursor(self):
+        return self._c.cursor()
+
+
+def test_the_map_is_saved_through_a_connection_without_executemany(monkeypatch):
+    explore.embed_missing()
+    real = db.connect
+
+    def pg_like(write=False):
+        with real(write) as c:
+            yield _PgLike(c)
+    monkeypatch.setattr(db, 'connect', contextmanager(pg_like))
+    assert explore.build_layout() == 6
+    monkeypatch.setattr(db, 'connect', real)
+    assert len(explore.points()[0]) == 6
 
 def test_search_finds_acts_by_meaning_and_places_the_query_among_them():
     explore.embed_missing()

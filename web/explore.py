@@ -123,8 +123,9 @@ def build_layout():
     coords = project(x) if len(ids) >= MIN_POINTS else []
     with db.connect(write=True) as c:
         c.execute('delete from layout')
-        c.executemany(db._sql('insert into layout(act_id, model, x, y) values(?,?,?,?)'),
-                      [(a, model, float(px), float(py)) for a, (px, py) in zip(ids, coords)])
+        # A cursor: psycopg connections have no executemany (only SQLite's do); broke the map on Cloud Run.
+        c.cursor().executemany(db._sql('insert into layout(act_id, model, x, y) values(?,?,?,?)'),
+                               [(a, model, float(px), float(py)) for a, (px, py) in zip(ids, coords)])
     _cache['key'] = None
     return len(coords)
 
