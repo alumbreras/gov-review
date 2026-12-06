@@ -22,7 +22,9 @@ BATCH = 256                 # texts per embeddings call
 MAX_QUERY = 200             # characters of a search
 SEARCHES_PER_MINUTE = 30    # whole instance: each search is an API call
 MIN_POINTS = 5              # t-SNE needs a few points
-STATE = {'running': False, 'error': None, 'embedded': 0, 'cost_usd': 0.0, 'finished': None}
+# Lives on the server, so a page opened mid-build shows the same progress (`total`: acts to embed in this build;
+# `phase`: 'embedding', then 'layout' while the map is drawn).
+STATE = {'running': False, 'error': None, 'embedded': 0, 'total': 0, 'phase': None, 'cost_usd': 0.0, 'finished': None}
 _cache = {'key': None, 'data': ([], None)}
 _searches = deque()
 _lock = threading.Lock()            # rate limiter
@@ -160,7 +162,7 @@ def start_build():
         err = _over_limit(usd) if n else None
         if err:
             return err
-        STATE.update(running=True, error=None, embedded=0, cost_usd=0.0)
+        STATE.update(running=True, error=None, embedded=0, total=n, phase='embedding', cost_usd=0.0)
     threading.Thread(target=_build, daemon=True).start()
     return None
 
@@ -168,11 +170,12 @@ def start_build():
 def _build():
     try:
         embed_missing()
+        STATE['phase'] = 'layout'
         build_layout()
     except Exception as e:  # shown on the explorer page
         STATE['error'] = f'{type(e).__name__}: {e}'
     finally:
-        STATE.update(running=False, finished=time.strftime('%Y-%m-%d %H:%M:%S'))
+        STATE.update(running=False, phase=None, finished=time.strftime('%Y-%m-%d %H:%M:%S'))
 
 
 def points():

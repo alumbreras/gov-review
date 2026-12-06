@@ -237,3 +237,14 @@ def test_an_api_failure_is_an_llm_error(monkeypatch):
     monkeypatch.setenv('OPENAI_API_KEY', 'k')
     with pytest.raises(llm.LLMError, match='network down'):
         llm.embed(['a'])
+
+
+def test_a_build_reports_its_total_and_phase_to_any_page(monkeypatch):
+    """The progress lives on the server: a page opened mid-build reads «N of M», then «drawing the map»."""
+    seen = []
+    real_layout = explore.build_layout
+    monkeypatch.setattr(explore, 'build_layout', lambda: seen.append(dict(explore.STATE)) or real_layout())
+    monkeypatch.setattr(explore.threading, 'Thread', lambda target, daemon: types.SimpleNamespace(start=target))
+    assert explore.start_build() is None
+    assert seen[0]['total'] == 6 and seen[0]['embedded'] == 6 and seen[0]['phase'] == 'layout'
+    assert explore.STATE['running'] is False and explore.STATE['phase'] is None and explore.STATE['error'] is None

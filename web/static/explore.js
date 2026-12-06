@@ -3,13 +3,13 @@
 // Strings: same languages as I18N in index.html (EN, ES); a new language adds a block here too.
 const XI18N={
  en:{tab:'Explore',title:'Explore acts by topic',lead:'Each dot is an act; acts about similar things sit close together. Distances between distant groups mean little: the map is for browsing.',
-  onMap:(n,t)=>`${n} of ${t} acts on the map`,build:'Add new acts to the map',building:(n)=>`Adding acts to the map… ${n} done`,
+  onMap:(n,t)=>`${n} of ${t} acts on the map`,build:'Add new acts to the map',building:(n,t)=>`Adding acts to the map… ${n} of ${t}`,drawing:'Drawing the map…',
   colorBy:'Colour by',jurisdiction:'Jurisdiction',type:'Type',priority:'Priority',year:'Year',show:'Show',other:'Other',
   high:'high',medium:'medium',low:'low',unknown:'unknown',search:'Search by topic',searchPh:'e.g. paid leave for caring for relatives',
   go:'Search',clear:'Clear',nearest:'Closest acts',similarity:'similarity',queryNote:'The query is placed near its closest acts (an approximation).',
   empty:'No acts on the map yet.',reset:'Double-click to zoom in (Shift + double-click to reset); Ctrl/⌘ + scroll to zoom; drag to move. Search results are also listed below the map.',error:'Error'},
  es:{tab:'Explorar',title:'Explorar normas por tema',lead:'Cada punto es una norma; las que tratan de cosas parecidas quedan cerca. Las distancias entre grupos lejanos significan poco: el mapa sirve para navegar.',
-  onMap:(n,t)=>`${n} de ${t} normas en el mapa`,build:'Añadir normas nuevas al mapa',building:(n)=>`Añadiendo normas al mapa… ${n} hechas`,
+  onMap:(n,t)=>`${n} de ${t} normas en el mapa`,build:'Añadir normas nuevas al mapa',building:(n,t)=>`Añadiendo normas al mapa… ${n} de ${t}`,drawing:'Dibujando el mapa…',
   colorBy:'Color por',jurisdiction:'Jurisdicción',type:'Tipo',priority:'Prioridad',year:'Año',show:'Mostrar',other:'Otras',
   high:'alta',medium:'media',low:'baja',unknown:'desconocida',search:'Buscar por tema',searchPh:'p. ej. permisos para cuidar de familiares',
   go:'Buscar',clear:'Limpiar',nearest:'Normas más cercanas',similarity:'similitud',queryNote:'La búsqueda se sitúa junto a sus normas más cercanas (es una aproximación).',
@@ -167,7 +167,8 @@ async function xBuild(){
 
 // Polls the light status while a build runs; the whole map is fetched once, at the end.
 function xPoll(){
-  const {T}=XS; $('#x-build').disabled=true; $('#x-state').textContent=T.building(num(XS.d.build.embedded||0));
+  const {T}=XS; $('#x-build').disabled=true; const b=XS.d.build;
+  $('#x-state').textContent=b.phase==='layout'?T.drawing:T.building(num(b.embedded||0),num(b.total||0));
   POLL=setTimeout(async()=>{
     try{const st=await api('/api/explore/status'); if(!$('#x-map'))return;   // the user left the page
       XS.d.build=st; if(st.running)return xPoll();
