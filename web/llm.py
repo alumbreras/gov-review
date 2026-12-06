@@ -3,8 +3,10 @@
 Providers: anything compatible with the OpenAI API (OpenAI, DeepSeek, OpenRouter, an open model served with
 vLLM/Ollama/llama.cpp…) plus «mock», which calls nobody and lets you try the web app for free.
 """
+import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -164,6 +166,47 @@ def _sources(output):
             urls += [getattr(a, 'url', None) for a in getattr(c, 'annotations', None) or []
                      if getattr(a, 'type', '') == 'url_citation']
     return [u for u in urls if isinstance(u, str)]
+
+
+EMBED_DIM = 512        # text-embedding-3 vectors shortened by the API: a sixth of the storage, little loss
+EMBED_DEFAULT, EMBED_DEFAULT_PRICE = 'text-embedding-3-small', 0.02     # USD per million tokens (OpenAI, 2026-12)
+
+
+def embed_config():
+    """Embeddings come from OpenAI whatever the analysis provider (DeepSeek has none); mock under the mock."""
+    if config('main')['provider'] == 'mock':
+        return dict(provider='mock', model='mock', ready=True, price=0.0)
+    key, model = os.environ.get('OPENAI_API_KEY'), os.environ.get('EMBED_MODEL') or EMBED_DEFAULT
+    return dict(provider='openai', model=model, key=key, ready=bool(key),
+                reason=None if key else 'Embeddings need OPENAI_API_KEY in web/.env',
+                price=env_float('PRICE_EMBED_USD_MTOK', EMBED_DEFAULT_PRICE if model == EMBED_DEFAULT else None))
+
+
+def _mock_vector(text):
+    """A hashed bag of words: texts that share words land close, enough to test search and layout."""
+    v = [0.0] * EMBED_DIM
+    for w in re.findall(r'\w{3,}', text.lower()):
+        v[int(hashlib.md5(w.encode()).hexdigest(), 16) % EMBED_DIM] += 1.0
+    n = sum(x * x for x in v) ** 0.5 or 1.0
+    return [x / n for x in v]
+
+
+def embed(texts):
+    """(vectors, usage) for a list of texts, in order. Cost is None without PRICE_EMBED_USD_MTOK."""
+    cfg = embed_config()
+    if not cfg['ready']:
+        raise LLMError(cfg['reason'])
+    if cfg['provider'] == 'mock':
+        return [_mock_vector(t) for t in texts], dict(provider='mock', model='mock', tokens_in=0, cost=0.0)
+    from openai import OpenAI
+    try:
+        r = OpenAI(api_key=cfg['key']).embeddings.create(model=cfg['model'], input=list(texts), dimensions=EMBED_DIM)
+    except Exception as e:  # network or API error: a clear LLMError, not a crash
+        raise LLMError(f'Embeddings failed: {type(e).__name__}: {e}') from e
+    tin = r.usage.total_tokens if r.usage else 0
+    cost_ = None if cfg['price'] is None else tin / 1e6 * cfg['price']
+    vectors = [d.embedding for d in sorted(r.data, key=lambda d: d.index)]
+    return vectors, dict(provider='openai', model=cfg['model'], tokens_in=tin, cost=cost_)
 
 
 def search_call(system, user_input, domains, mock=None, max_tokens=6000, max_searches=None):

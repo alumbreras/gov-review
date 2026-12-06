@@ -35,6 +35,11 @@ create table if not exists runs(
   owner text default 'platform', trigger text, status text default 'running', error text,
   created text default (datetime('now')), finished text, unique(act_id, lang, version)
 );
+create table if not exists embeddings(
+  act_id text not null, model text not null, text_hash text, vector text, tokens integer, cost_usd real,
+  created text default (datetime('now')), primary key(act_id, model)
+);
+create table if not exists layout(act_id text primary key, model text, x real, y real);
 create index if not exists steps_act on steps(act_id, step);
 create index if not exists acts_filter on acts(source, level, issuer, pub_date);
 """
@@ -60,6 +65,11 @@ create table if not exists runs(
   owner text default 'platform', trigger text, status text default 'running', error text,
   created timestamptz default now(), finished timestamptz, unique(act_id, lang, version)
 );
+create table if not exists embeddings(
+  act_id text not null, model text not null, text_hash text, vector text, tokens integer, cost_usd double precision,
+  created timestamptz default now(), primary key(act_id, model)
+);
+create table if not exists layout(act_id text primary key, model text, x double precision, y double precision);
 create index if not exists steps_act on steps(act_id, step);
 create index if not exists acts_filter on acts(source, level, issuer, pub_date);
 create index if not exists acts_order on acts(pub_date desc);
@@ -343,13 +353,16 @@ def save_step(act_id, step, provider, model, result=None, error=None, tokens_in=
 
 
 def month_spend():
-    """This month's spend on analysis steps."""
+    """This month's spend: analysis steps plus act embeddings (the explorer)."""
     start = dt.datetime.now(dt.timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     since = (start if is_pg() else start.strftime('%Y-%m-%d %H:%M:%S'),)
     with connect() as c:
         r = _one(c, """select coalesce(sum(cost_usd),0) usd, coalesce(sum(input_tokens),0) tokens_in,
                        coalesce(sum(output_tokens),0) tokens_out from steps
                        where provider not in ('mock','code') and created >= ?""", since)
+        e = _one(c, """select coalesce(sum(cost_usd),0) usd, coalesce(sum(tokens),0) tokens_in from embeddings
+                       where model <> 'mock' and created >= ?""", since)
+    r['usd'], r['tokens_in'] = float(r['usd']) + float(e['usd']), int(r['tokens_in']) + int(e['tokens_in'])
     return {k: (round(float(v), 6) if k == 'usd' else int(v)) for k, v in r.items()}
 
 

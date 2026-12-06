@@ -7,11 +7,13 @@ import time
 from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import db
+import explore
 import llm
 import pipeline
 import sources
@@ -19,6 +21,7 @@ import sources
 HERE = Path(__file__).parent
 VIEWER = HERE.parent / 'laws' / 'viewer'   # hand-written pilot briefs; not part of the public repo
 app = FastAPI(title='gov-review · legal acts')
+app.add_middleware(GZipMiddleware, minimum_size=2000)     # the explorer map is a large JSON
 db.init(legacy_lang=pipeline.OUTPUT_LANG)
 db.reset_interrupted()   # single instance: nothing can be running at startup
 
@@ -143,6 +146,42 @@ def review(id_: str, r: ReviewRequest):
         raise HTTPException(400, 'Invalid review status')
     db.save_review(id_, r.status, r.note)
     return _act_or_404(id_)['review']
+
+
+@app.get('/api/explore')
+def explore_map():
+    pts, total = explore.points()
+    return dict(points=pts, total_acts=total, model=explore.model_id(), build=explore.STATE)
+
+
+@app.get('/api/explore/status')
+def explore_status():
+    """Light polling while a build runs: the full map is fetched once, at the end."""
+    return explore.STATE
+
+
+@app.post('/api/explore/build')
+def explore_build():
+    """Embeds acts not embedded yet and redraws the map, in the background."""
+    err = explore.start_build()
+    if err:
+        raise HTTPException(409 if err == 'already running' else 402, err)
+    return explore.STATE
+
+
+@app.get('/api/explore/search')
+def explore_search(q: str, k: int = 12):
+    try:
+        found = explore.search(q, k)
+    except OverflowError as e:
+        raise HTTPException(429, str(e)) from e
+    except PermissionError as e:
+        raise HTTPException(402, str(e)) from e
+    except llm.LLMError as e:
+        raise HTTPException(503, str(e)) from e
+    if found is None:
+        raise HTTPException(400, 'Empty search')
+    return found
 
 
 if VIEWER.is_dir():

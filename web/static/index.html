@@ -95,7 +95,7 @@ details>summary{cursor:pointer;font-weight:600}
 
 <dialog id="dlg"><form method="dialog" id="dlgform"></form></dialog>
 
-<script>
+<script src="/static/explore.js"></script><script>
 // ---------- i18n ----------
 // Every user-facing string lives in I18N. Add a language by adding a block with the same keys.
 const I18N={
@@ -237,7 +237,7 @@ let STATUS=null, POLL=null;
 
 function chrome(){
   $('#brand-sub').textContent=L.brandSub;
-  $('#tabs').innerHTML=`<a href="#/">${esc(L.tabFeed)}</a>${STATUS?.has_viewer?`<a href="/viewer/" target="_blank" rel="noopener">${esc(L.tabViewer)}</a>`:''}`;
+  $('#tabs').innerHTML=`<a href="#/">${esc(L.tabFeed)}</a><a href="#/explore">${esc((XI18N[LANG]||XI18N.en).tab)}</a>${STATUS?.has_viewer?`<a href="/viewer/" target="_blank" rel="noopener">${esc(L.tabViewer)}</a>`:''}`;
   const sel=$('#lang'); sel.value=LANG; sel.onchange=e=>{localStorage.setItem('lang',e.target.value);location.reload()};
 }
 
@@ -438,6 +438,7 @@ async function route(quiet){
   try{
     if(h.startsWith('#/a/'))await actPage(decodeURIComponent(h.slice(4)));
     else if(h.startsWith('#/n/'))location.hash='#/a/'+h.slice(4);   // old links
+    else if(h.startsWith('#/explore'))await explorePage();
     else await feed();
     if(quiet)window.scrollTo(0,sy);
   }catch(e){$('#main').innerHTML=`<div class="card empty">${esc(L.error)}: ${esc(e.message)}</div>`}

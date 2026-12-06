@@ -131,7 +131,8 @@ that cannot measure must abort, never report zero.
 - Licenses: code AGPL-3.0-or-later (`LICENSE`); content CC BY-SA 4.0 (`LICENSE-content`). See `README.md`.
 - `web/`: local web app v0.2 (FastAPI + PostgreSQL, or SQLite with no `DATABASE_URL`). Reads BOE, DOGC and
   Catalan local regulations (sources in `web/sources.yaml`, adapters in `web/sources/`) and analyses on demand
-  with an LLM; see `web/README.md`.
+  with an LLM; see `web/README.md`. `web/explore.py` + `web/static/explore.js`: map and search of acts by topic
+  (embeddings).
   Own venv in `web/.venv/`. Keys only in `web/.env` (never committed); never read them or copy them from other projects.
   Tests in `web/tests/`; dev tools in `web/requirements-dev.txt`.
 - `scripts/ci.sh`: local CI (P3). `scripts/check_file_size.py`: file-size ratchet.
