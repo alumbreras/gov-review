@@ -7,13 +7,13 @@ const XI18N={
   colorBy:'Colour by',jurisdiction:'Jurisdiction',type:'Type',priority:'Priority',year:'Year',show:'Show',other:'Other',
   high:'high',medium:'medium',low:'low',unknown:'unknown',search:'Search by topic',searchPh:'e.g. paid leave for caring for relatives',
   go:'Search',clear:'Clear',nearest:'Closest acts',similarity:'similarity',queryNote:'The query is placed near its closest acts (an approximation).',
-  empty:'No acts on the map yet.',reset:'Double-click to zoom in (Shift + double-click to reset); Ctrl/⌘ + scroll to zoom; drag to move. Search results are also listed below the map.',error:'Error'},
+  empty:'No acts on the map yet.',reset:'Double-click to zoom in (Shift + double-click to reset); Ctrl/⌘ + scroll to zoom; drag to move. Search results are also listed below the map.',error:'Error',open:'Open the act →'},
  es:{tab:'Explorar',title:'Explorar normas por tema',lead:'Cada punto es una norma; las que tratan de cosas parecidas quedan cerca. Las distancias entre grupos lejanos significan poco: el mapa sirve para navegar.',
   onMap:(n,t)=>`${n} de ${t} normas en el mapa`,build:'Añadir normas nuevas al mapa',building:(n,t)=>`Añadiendo normas al mapa… ${n} de ${t}`,drawing:'Dibujando el mapa…',
   colorBy:'Color por',jurisdiction:'Jurisdicción',type:'Tipo',priority:'Prioridad',year:'Año',show:'Mostrar',other:'Otras',
   high:'alta',medium:'media',low:'baja',unknown:'desconocida',search:'Buscar por tema',searchPh:'p. ej. permisos para cuidar de familiares',
   go:'Buscar',clear:'Limpiar',nearest:'Normas más cercanas',similarity:'similitud',queryNote:'La búsqueda se sitúa junto a sus normas más cercanas (es una aproximación).',
-  empty:'Todavía no hay normas en el mapa.',reset:'Doble clic para acercar (Mayús + doble clic para volver); Ctrl/⌘ + rueda para el zoom; arrastrar para mover. Los resultados de la búsqueda también aparecen bajo el mapa.',error:'Error'},
+  empty:'Todavía no hay normas en el mapa.',reset:'Doble clic para acercar (Mayús + doble clic para volver); Ctrl/⌘ + rueda para el zoom; arrastrar para mover. Los resultados de la búsqueda también aparecen bajo el mapa.',error:'Error',open:'Abrir la norma →'},
 };
 // Validated categorical palette (dataviz reference instance), light and dark steps; fixed order, never cycled.
 const XPAL={light:['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'],
@@ -121,13 +121,14 @@ function xBind(){
       drag.moved=true;XS.view.x+=dx;XS.view.y+=dy;drag.x=px;drag.y=py;tip.style.display='none';xRedraw();return}
     const p=xNearest(px,py); if(p!==XS.hover){XS.hover=p;xRedraw()}
     if(!p){tip.style.display='none';cv.style.cursor='crosshair';return}
-    cv.style.cursor='pointer';tip.style.display='block';
-    tip.innerHTML=`<b>${esc(p.title)}</b><br><span class="muted">${esc(p.act_type||'')} · ${esc(p.jurisdiction||'')} · ${esc(p.pub_date||'')}</span>`;
-    tip.style.left=Math.max(0,Math.min(px+14,r.width-350))+'px'; tip.style.top=(py+14)+'px'};
-  cv.onmouseleave=()=>{XS.hover=null;tip.style.display='none';drag=null;xDraw()};
+    cv.style.cursor='pointer';xTip(p,px,py,false)};
+  cv.onmouseleave=()=>{drag=null;if(XS.touch)return;XS.hover=null;tip.style.display='none';xDraw()};   // touch: tapping the link leaves the canvas
+  // Touch: a tap shows the act with a link to open it (there is no hover); a mouse click opens it directly.
+  cv.onpointerdown=e=>{XS.touch=e.pointerType!=='mouse'};
   cv.onmousedown=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;drag={x,y,x0:x,y0:y,moved:false}};
   // A click opens the act after a short wait, so a double click (zoom) can cancel it.
   cv.onmouseup=e=>{const moved=drag?.moved;drag=null;const p=XS.hover;
+    if(XS.touch){if(!moved&&p){const r=cv.getBoundingClientRect();xTip(p,e.clientX-r.left,e.clientY-r.top,true)}return}
     if(!moved&&p&&e.detail===1)nav=setTimeout(()=>{location.hash='#/a/'+encodeURIComponent(p.id)},260)};
   cv.ondblclick=e=>{clearTimeout(nav);const r=cv.getBoundingClientRect();
     e.shiftKey?(XS.view={s:1,x:0,y:0},xDraw()):xZoomAt(e.clientX-r.left,e.clientY-r.top,2)};
@@ -135,6 +136,14 @@ function xBind(){
   cv.onwheel=e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const r=cv.getBoundingClientRect();
     xZoomAt(e.clientX-r.left,e.clientY-r.top,e.deltaY<0?1.25:0.8)};
 }
+
+// The act under the pointer; `pinned` (touch) keeps it open and clickable, with a link to the act.
+function xTip(p,px,py,pinned){
+  const tip=$('#x-tip'),w=$('#x-map').getBoundingClientRect().width;
+  tip.innerHTML=`<b>${esc(p.title)}</b><br><span class="muted">${esc(p.act_type||'')} · ${esc(p.jurisdiction||'')} · ${esc(p.pub_date||'')}</span>`+
+    (pinned?`<br><a href="#/a/${encodeURIComponent(p.id)}">${esc(XS.T.open)}</a>`:'');
+  tip.style.pointerEvents=pinned?'auto':'none'; tip.style.display='block';
+  tip.style.left=Math.max(0,Math.min(px+14,w-350))+'px'; tip.style.top=(py+14)+'px'}
 
 function xZoomAt(px,py,k){const {ax,ay}=xScreen($('#x-map')),v=XS.view,s=Math.min(Math.max(v.s*k,1),40),kk=s/v.s;
   v.x=px-ax-(px-ax-v.x)*kk; v.y=py-ay-(py-ay-v.y)*kk; v.s=s; xDraw()}    // the point under the cursor stays put
