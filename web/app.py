@@ -19,7 +19,7 @@ import sources
 HERE = Path(__file__).parent
 VIEWER = HERE.parent / 'laws' / 'viewer'   # hand-written pilot briefs; not part of the public repo
 app = FastAPI(title='gov-review · legal acts')
-db.init()
+db.init(legacy_lang=pipeline.OUTPUT_LANG)
 db.reset_interrupted()   # single instance: nothing can be running at startup
 
 SYNC = dict(running=False, done=0, total=0, new=0, error=None, last=None)
@@ -67,9 +67,9 @@ class ReviewRequest(BaseModel):
     note: str = ''
 
 
-def _act_or_404(id_):
-    a = db.get_act(id_)
-    if not a:
+def _act_or_404(id_, version=None):
+    a = db.get_act(id_, pipeline.OUTPUT_LANG, version)
+    if not a or (version is not None and a['version'] != version):
         raise HTTPException(404)
     return a
 
@@ -78,7 +78,7 @@ def _act_or_404(id_):
 def status():
     return dict(main=llm.public('main'), audit=llm.public('audit'), month_spend=db.month_spend(),
                 monthly_limit_usd=llm.env_float('MONTHLY_LIMIT_USD'), sync=SYNC, has_viewer=VIEWER.is_dir(),
-                database=db.backend())
+                database=db.backend(), output_lang=pipeline.OUTPUT_LANG)
 
 
 @app.post('/api/sync')
@@ -102,8 +102,8 @@ def list_acts(priority: str = 'high,medium', source: str = '', level: str = '', 
 
 
 @app.get('/api/acts/{id_}')
-def get_act(id_: str):
-    return _act_or_404(id_)
+def get_act(id_: str, version: int = None):
+    return _act_or_404(id_, version)
 
 
 @app.get('/api/acts/{id_}/text', response_class=PlainTextResponse)
@@ -142,7 +142,7 @@ def review(id_: str, r: ReviewRequest):
     if r.status not in REVIEW_STATUSES:
         raise HTTPException(400, 'Invalid review status')
     db.save_review(id_, r.status, r.note)
-    return db.get_act(id_)['review']
+    return _act_or_404(id_)['review']
 
 
 if VIEWER.is_dir():

@@ -13,4 +13,4 @@ ignore = ["E731"]
 max-complexity = 10
 
 [lint.isort]
-known-first-party = ["db", "llm", "pipeline", "sources", "app", "conftest"]
+known-first-party = ["db", "llm", "media", "pipeline", "press", "sources", "app", "conftest"]

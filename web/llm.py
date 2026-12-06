@@ -82,7 +82,9 @@ def cost(cfg, tokens_in, tokens_out):
 
 
 class LLMError(Exception):
-    pass
+    def __init__(self, msg, usage=None):
+        super().__init__(msg)
+        self.usage = usage      # set when the call was billed before failing, so the spend is still recorded
 
 
 def _create(client, cfg, messages, max_tokens):
@@ -139,3 +141,58 @@ def call(system, user_input, role='main', mock=None, max_tokens=8000):
             retry = f'The answer is not valid JSON ({e}). Return only the JSON object.'
             messages += [{'role': 'assistant', 'content': text[:4000]}, {'role': 'user', 'content': retry}]
     raise LLMError('The model did not return valid JSON after two attempts')
+
+
+def _json_in(text):
+    """The JSON object in a model answer that may wrap it in prose or a code fence."""
+    start, end = text.find('{'), text.rfind('}')
+    if start < 0 or end < start:
+        raise LLMError('The model did not return a JSON object')
+    try:
+        return json.loads(text[start:end + 1])
+    except json.JSONDecodeError as e:
+        raise LLMError(f'The model did not return valid JSON ({e})') from e
+
+
+def _sources(output):
+    """URLs the search really returned: the sources of each search and the citations in the answer."""
+    urls = []
+    for o in output:
+        for s in getattr(getattr(o, 'action', None), 'sources', None) or []:
+            urls.append(getattr(s, 'url', None))
+        for c in getattr(o, 'content', None) or []:
+            urls += [getattr(a, 'url', None) for a in getattr(c, 'annotations', None) or []
+                     if getattr(a, 'type', '') == 'url_citation']
+    return [u for u in urls if isinstance(u, str)]
+
+
+def search_call(system, user_input, domains, mock=None, max_tokens=6000, max_searches=None):
+    """Like call(), with OpenAI's web search restricted to `domains`. Returns (json, usage) where usage also
+    has `searches`. Each search is billed apart from tokens (PRICE_WEB_SEARCH_USD_KCALL, per 1,000 calls): without
+    that price the cost is unknown (None), so a monthly limit refuses the run. No retry: it would search again.
+    usage['sources'] lists the URLs the search returned (None with the mock); `max_searches` caps tool calls."""
+    cfg = config('main')
+    if not cfg['ready']:
+        raise LLMError(cfg.get('reason') or 'Provider not configured')
+    if cfg['provider'] == 'mock':
+        obj = mock() if mock else {}
+        return obj, dict(provider='mock', model='mock', tokens_in=len(system + user_input) // 4,
+                         tokens_out=len(json.dumps(obj)) // 4, cost=0.0, searches=0, sources=None)
+    if cfg['provider'] != 'openai':
+        raise LLMError('Web search needs PROVIDER=openai')
+    from openai import OpenAI
+    r = OpenAI(api_key=cfg['key']).responses.create(
+        model=cfg['model'], instructions=system, input=user_input, max_output_tokens=max_tokens,
+        tools=[{'type': 'web_search', 'filters': {'allowed_domains': list(domains)}}],
+        include=['web_search_call.action.sources'], **({'max_tool_calls': max_searches} if max_searches else {}))
+    searches = sum(1 for o in r.output if getattr(o, 'type', '') == 'web_search_call')
+    tin, tout = (r.usage.input_tokens, r.usage.output_tokens) if r.usage else (0, 0)
+    c, per_k = cost(cfg, tin, tout), env_float('PRICE_WEB_SEARCH_USD_KCALL')
+    if c is not None:
+        c = c + searches * per_k / 1000 if per_k is not None else (c if not searches else None)
+    usage = dict(provider=cfg['provider'], model=cfg['model'], tokens_in=tin, tokens_out=tout, cost=c,
+                 searches=searches, sources=_sources(r.output))
+    try:
+        return _json_in(r.output_text or ''), usage
+    except Exception as e:  # billed already: the caller records the spend with the error
+        raise LLMError(f'Unreadable search answer: {e}', usage) from e

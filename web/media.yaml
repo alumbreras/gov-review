@@ -1,0 +1,40 @@
+# Reference media for the press step (method step 3), per jurisdiction.
+#
+# The leaning is an indicative label of each outlet's editorial line, NOT a judgment of quality. Criterion: declared
+# editorial line and usual positions in opinion pieces. It is debatable, so it is public and open to corrections
+# (open an issue). Draft from the pilot, 2026-12; several labels are marked «with reservations».
+#
+# Leanings: left | center_left | center | center_right | right | far_right | technical | agency
+# enabled: outlets the pipeline searches today. A jurisdiction also uses its parents' outlets (ES-CT uses ES).
+# domain: what the web search is restricted to. Several outlets block automated access: the search may only see
+# titles and snippets, and the step records whether each piece was read at the source.
+
+leanings: [left, center_left, center, center_right, right, far_right, technical, agency]
+
+jurisdictions:
+  ES:
+    - {name: elDiario.es, domain: eldiario.es, leaning: left, enabled: true}
+    - {name: Público, domain: publico.es, leaning: left}
+    - {name: CTXT, domain: ctxt.es, leaning: left}
+    - {name: El País, domain: elpais.com, leaning: center_left, note: with reservations}
+    - {name: El Periódico, domain: elperiodico.com, leaning: center_left, note: with reservations}
+    - {name: Expansión, domain: expansion.com, leaning: center, note: business press}
+    - {name: Cinco Días, domain: cincodias.elpais.com, leaning: center, note: business press}
+    - {name: El Economista, domain: eleconomista.es, leaning: center, note: business press}
+    - {name: El Mundo, domain: elmundo.es, leaning: center_right, enabled: true}
+    - {name: ABC, domain: abc.es, leaning: center_right}
+    - {name: La Razón, domain: larazon.es, leaning: center_right}
+    - {name: El Debate, domain: eldebate.com, leaning: right}
+    - {name: COPE, domain: cope.es, leaning: right}
+    - {name: Libertad Digital, domain: libertaddigital.com, leaning: right}
+    - {name: El Español, domain: elespanol.com, leaning: right}
+    - {name: The Objective, domain: theobjective.com, leaning: right}
+    - {name: Okdiario, domain: okdiario.com, leaning: far_right}
+    - {name: La Gaceta, domain: gaceta.es, leaning: far_right}
+    - {name: EFE, domain: efe.com, leaning: agency}
+    - {name: Europa Press, domain: europapress.es, leaning: agency}
+  ES-CT:
+    - {name: La Directa, domain: directa.cat, leaning: left}
+    - {name: Ara, domain: ara.cat, leaning: center_left, note: with reservations}
+    - {name: La Vanguardia, domain: lavanguardia.com, leaning: center_left, note: with reservations; moderate Catalanist}
+    - {name: NacióDigital, domain: naciodigital.cat, leaning: center_right}

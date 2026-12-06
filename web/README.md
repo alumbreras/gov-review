@@ -29,7 +29,15 @@ web/.venv/bin/python web/migrate_sqlite.py    # optional: bring over an existing
    would exceed it.
 3. The audit should use a different model (`PROVIDER_AUDIT`, `MODEL_AUDIT`).
 4. An open model served locally (Ollama, vLLM, llama.cpp) works with `PROVIDER=local` and `LOCAL_BASE_URL`.
-5. `OUTPUT_LANGUAGE` sets the language of the generated analyses (default: English).
+5. `OUTPUT_LANG` sets the language of the generated analyses as a code (`es`, `en`, `fr`, `ca`; default `en`), the
+   same for every act whatever its country; quotes stay in the original language. Each run of an analysis is
+   stored as a new version of that act in that language. The older `OUTPUT_LANGUAGE` (a name) still works.
+6. The press step (method step 3) is **off by default** (`PRESS_ENABLED=1` turns it on). It searches each outlet
+   enabled in `web/media.yaml` with OpenAI's web search, one call per outlet, only on the outlet's main site and
+   only for high-priority acts. It needs `PROVIDER=openai` and `PRICE_WEB_SEARCH_USD_KCALL`; other providers
+   skip it. Off because, in a trial on 2026-12-06, OpenAI's index found one side of the reference pair only
+   through a regional edition, so the synthesis would compare unequal evidence. Only a synthesis that names no
+   outlet or party reaches the analysis step. `web/media.yaml` is public and open to corrections.
 
 ## Deploy (Google Cloud Run)
 `scripts/deploy_cloud.sh` deploys the app as a container (`web/Dockerfile`) on Cloud Run, with its own Cloud SQL
@@ -79,7 +87,8 @@ For local acts the model sees the council's name, which may reveal who governs.
 - `/viewer/`: the pilot's hand-written briefs, only if `laws/viewer/` exists locally (not in the public repo).
 
 ## Limits of this version
-- No press or external evidence yet (steps 3 and 4): analysis confidence is forced to «low».
+- Press (step 3) is off by default and there is no external evidence yet (step 4): analysis confidence is
+  forced to «low».
 - Very long texts (omnibus decrees) are cut at 150,000 characters; the page says so.
 - Priority comes from simple rules in `sources.yaml` (act type, stage, title); no semantic filter yet.
 

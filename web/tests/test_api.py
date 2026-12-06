@@ -42,8 +42,11 @@ def test_analyze_runs_every_step_with_the_mock(client):
     assert r.status_code == 200, r.text
     a = client.get('/api/acts/A1').json()        # TestClient runs background tasks before returning
     assert a['status'] == 'analyzed'
-    assert set(a['steps']) == {'facts', 'analysis', 'audit', 'verification'}
-    assert all(a['steps'][s]['provider'] == 'mock' for s in pipeline.STEPS)
+    assert set(a['steps']) == {'facts', 'press', 'synthesis', 'analysis', 'audit', 'verification'}
+    assert all(a['steps'][s]['provider'] == 'mock' for s in ('facts', 'analysis', 'audit'))
+    # press is off by default: recorded as not searched, at no cost, and the analysis runs without it
+    assert a['steps']['press']['result'] == {'status': 'not_searched', 'reason': 'disabled'}
+    assert a['steps']['synthesis']['result']['status'] == 'not_applicable'
     assert db.month_spend()['usd'] == 0
 
 

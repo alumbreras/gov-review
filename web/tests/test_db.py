@@ -43,9 +43,9 @@ def test_list_filters(fresh_db):
 def test_list_reports_cost_and_review(fresh_db):
     db.save_act(make_act('paid'))
     db.save_act(make_act('free'))
-    db.save_step('paid', 'facts', 'openai', 'm', {'x': 1}, None, 10, 5, 0.0125)
-    db.save_step('paid', 'analysis', 'openai', 'm', {'x': 2}, None, 10, 5, 0.0100)
-    db.save_step('free', 'facts', 'mock', 'mock', {'x': 1}, None, 1, 1, None)
+    db.save_step('paid', 'facts', 'openai', 'm', {'x': 1}, None, 10, 5, 0.0125, run_id=None)
+    db.save_step('paid', 'analysis', 'openai', 'm', {'x': 2}, None, 10, 5, 0.0100, run_id=None)
+    db.save_step('free', 'facts', 'mock', 'mock', {'x': 1}, None, 1, 1, None, run_id=None)
     db.save_review('paid', 'approved', '')
     rows = {a['id']: a for a in db.list_acts()}
     assert rows['paid']['cost_usd'] == 0.0225
@@ -56,15 +56,15 @@ def test_list_reports_cost_and_review(fresh_db):
 
 def test_latest_run_of_each_step_wins(fresh_db):
     db.save_act(make_act('A1'))
-    db.save_step('A1', 'facts', 'mock', 'mock', {'run': 1})
-    db.save_step('A1', 'facts', 'mock', 'mock', {'run': 2})
+    db.save_step('A1', 'facts', 'mock', 'mock', {'run': 1}, run_id=None)
+    db.save_step('A1', 'facts', 'mock', 'mock', {'run': 2}, run_id=None)
     assert db.get_act('A1')['steps']['facts']['result'] == {'run': 2}
 
 
 def test_month_spend_ignores_mock_and_code(fresh_db):
-    db.save_step('A1', 'facts', 'openai', 'm', None, None, 100, 50, 0.5)
-    db.save_step('A1', 'facts', 'mock', 'mock', None, None, 100, 50, 9.0)
-    db.save_step('A1', 'verification', 'code', '-', None, None, 0, 0, 9.0)
+    db.save_step('A1', 'facts', 'openai', 'm', None, None, 100, 50, 0.5, run_id=None)
+    db.save_step('A1', 'facts', 'mock', 'mock', None, None, 100, 50, 9.0, run_id=None)
+    db.save_step('A1', 'verification', 'code', '-', None, None, 0, 0, 9.0, run_id=None)
     assert db.month_spend() == {'usd': 0.5, 'tokens_in': 100, 'tokens_out': 50}
 
 

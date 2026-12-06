@@ -30,6 +30,11 @@ create table if not exists steps(
 create table if not exists reviews(
   act_id text primary key, status text, note text, updated text default (datetime('now'))
 );
+create table if not exists runs(
+  id integer primary key autoincrement, act_id text not null, lang text not null, version integer not null,
+  owner text default 'platform', trigger text, status text default 'running', error text,
+  created text default (datetime('now')), finished text, unique(act_id, lang, version)
+);
 create index if not exists steps_act on steps(act_id, step);
 create index if not exists acts_filter on acts(source, level, issuer, pub_date);
 """
@@ -50,6 +55,11 @@ create table if not exists steps(
 create table if not exists reviews(
   act_id text primary key, status text, note text, updated timestamptz default now()
 );
+create table if not exists runs(
+  id bigserial primary key, act_id text not null, lang text not null, version integer not null,
+  owner text default 'platform', trigger text, status text default 'running', error text,
+  created timestamptz default now(), finished timestamptz, unique(act_id, lang, version)
+);
 create index if not exists steps_act on steps(act_id, step);
 create index if not exists acts_filter on acts(source, level, issuer, pub_date);
 create index if not exists acts_order on acts(pub_date desc);
@@ -59,6 +69,7 @@ FIELDS = ['id', 'source', 'local_id', 'jurisdiction', 'level', 'issuer', 'pub_da
           'act_type', 'origin', 'stage', 'file_title', 'lang', 'priority', 'official_number', 'url_html',
           'url_text', 'url_pdf', 'eli', 'subjects', 'extra']
 JSON_FIELDS = {'subjects': list, 'extra': dict}
+OWN_STEPS = ('verification', 'error')    # computed per version: never inherited
 PRIORITY_ORDER = "case priority when 'high' then 0 when 'medium' then 1 when 'low' then 2 else 3 end"
 
 
@@ -140,13 +151,37 @@ def _now():
     return 'now()' if is_pg() else "datetime('now')"
 
 
-def init():
-    if is_pg():
-        with connect(write=True) as c:
+def init(legacy_lang='en'):
+    """Creates the tables and migrates older databases. legacy_lang: the language given to analyses stored
+    before runs existed (the instance's output language at the time of the migration)."""
+    with connect(write=True) as c:
+        if is_pg():
+            # One init at a time (a rollout starts two revisions; migrate_sqlite.py may run alongside): released
+            # at commit. Also avoids the pg_type race of concurrent «create table if not exists».
+            c.execute('select pg_advisory_xact_lock(8172001)')
             c.execute(SCHEMA_PG)
-    else:
-        with connect(write=True) as c:
+            c.execute('alter table steps add column if not exists run_id bigint')
+        else:
             c.executescript(SCHEMA_SQLITE)
+            if 'run_id' not in {r['name'] for r in c.execute('pragma table_info(steps)').fetchall()}:
+                c.execute('alter table steps add column run_id integer')
+        c.execute('create index if not exists steps_run on steps(run_id)')
+        _backfill_runs(c, legacy_lang)
+
+
+def _backfill_runs(c, lang):
+    """Steps saved before runs existed become version 1 of their act, only for acts with no runs at all: an
+    older analysis must never become a newer version than real runs. All in SQL, so timestamps keep their
+    type on PostgreSQL. Idempotent."""
+    c.execute(_sql("""insert into runs(act_id, lang, version, trigger, status, created, finished)
+                      select s.act_id, ?, 1, 'legacy', 'done', min(s.created), min(s.created)
+                      from steps s where s.run_id is null
+                        and not exists (select 1 from runs r where r.act_id = s.act_id)
+                      group by s.act_id"""), (lang,))
+    c.execute(_sql("""update steps set run_id = (select r.id from runs r where r.act_id = steps.act_id
+                                                 and r.trigger = 'legacy' and r.version = 1)
+                      where run_id is null and exists (select 1 from runs r where r.act_id = steps.act_id
+                                                       and r.trigger = 'legacy' and r.version = 1)"""))
 
 
 def close():
@@ -212,20 +247,73 @@ def list_acts(priorities=None, source=None, level=None, jurisdiction=None, issue
     return rows
 
 
-def get_act(id_):
+def get_act(id_, lang=None, version=None):
+    """The act with the steps of one analysis version in one language (default: the latest version).
+    A version that did not re-run a step shows the step from the closest earlier version, marked
+    inherited_from. Without lang: the latest row of each step across every run (older callers)."""
     with connect() as c:
         a = _one(c, 'select * from acts where id=?', (id_,))
         if not a:
             return None
         for k, empty in JSON_FIELDS.items():
             a[k] = json.loads(a.get(k) or json.dumps(empty()))
-        steps = {}
-        for s in _all(c, 'select * from steps where act_id=? order by id', (id_,)):
-            s['result'] = json.loads(s['result']) if s['result'] else None
-            steps[s['step']] = s          # the latest run of each step wins
-        a['steps'] = steps
+        if lang is None:
+            a['steps'] = {s['step']: _parsed(s) for s in _all(c, 'select * from steps where act_id=? order by id',
+                                                               (id_,))}
+        else:
+            a['versions'] = _all(c, 'select * from runs where act_id=? and lang=? order by version desc', (id_, lang))
+            known = [r['version'] for r in a['versions']]
+            v = version if version in known else (known[0] if known else None)
+            a['version'] = v
+            a['steps'] = _version_steps(c, id_, lang, v) if v else {}
         a['review'] = _one(c, 'select * from reviews where act_id=?', (id_,)) or {'status': 'pending', 'note': ''}
     return a
+
+
+def _parsed(s):
+    s['result'] = json.loads(s['result']) if s['result'] else None
+    return s
+
+
+def _version_steps(c, act_id, lang, v):
+    rows = _all(c, """select steps.*, runs.version from steps join runs on steps.run_id = runs.id
+                      where runs.act_id=? and runs.lang=? and runs.version<=? order by runs.version, steps.id""",
+                (act_id, lang, v))
+    steps = {}
+    for s in map(_parsed, rows):
+        if s['version'] == v:
+            steps[s['step']] = s
+        elif s['result'] is not None and s['step'] not in OWN_STEPS:   # only successful results are lent
+            steps[s['step']] = {**s, 'inherited_from': s['version']}
+    return steps
+
+
+def last_results(act_id, lang):
+    """The latest successful result of each step across every version: what a new run builds on, so a
+    failed version does not hide a good earlier result."""
+    with connect() as c:
+        rows = _all(c, """select steps.step, steps.result from steps join runs on steps.run_id = runs.id
+                          where runs.act_id=? and runs.lang=? and steps.result is not null
+                          order by runs.version, steps.id""", (act_id, lang))
+    return {r['step']: json.loads(r['result']) for r in rows}
+
+
+def start_run(act_id, lang, trigger='admin', owner='platform'):
+    """Opens the next version of an analysis. Returns (run id, version)."""
+    q = """insert into runs(act_id, lang, version, owner, trigger)
+           values(?, ?, (select coalesce(max(version), 0) + 1 from runs where act_id=? and lang=?), ?, ?)"""
+    args = (act_id, lang, act_id, lang, owner, trigger)
+    with connect(write=True) as c:
+        if is_pg():   # read back this insert's row, never another run's (read committed sees concurrent ones)
+            r = _row(c.execute(_sql(q + ' returning id, version'), args).fetchone())
+        else:
+            r = _one(c, 'select id, version from runs where id=?', (c.execute(q, args).lastrowid,))
+    return r['id'], r['version']
+
+
+def finish_run(run_id, status, error=None):
+    with connect(write=True) as c:
+        c.execute(_sql(f'update runs set status=?, error=?, finished={_now()} where id=?'), (status, error, run_id))
 
 
 def reset_interrupted():
@@ -233,6 +321,8 @@ def reset_interrupted():
     Mark it as an error so it can be run again instead of answering 409 forever."""
     with connect(write=True) as c:
         c.execute(_sql("update acts set status='error:interrupted' where status like ?"), ('analyzing%',))
+        c.execute(_sql(f"update runs set status='error', error='interrupted', finished={_now()} "
+                       "where status='running'"))
 
 
 def set_status(id_, value):
@@ -240,22 +330,26 @@ def set_status(id_, value):
         c.execute(_sql('update acts set status=? where id=?'), (value, id_))
 
 
-def save_step(act_id, step, provider, model, result=None, error=None, tokens_in=0, tokens_out=0, cost=None):
+def save_step(act_id, step, provider, model, result=None, error=None, tokens_in=0, tokens_out=0, cost=None, *,
+              run_id):
+    """run_id is required (None only for tests that build an older database): a step outside a run is
+    invisible in the versions."""
     with connect(write=True) as c:
         c.execute(_sql("""insert into steps(act_id, step, provider, model, result, error, input_tokens, output_tokens,
-                          cost_usd) values(?,?,?,?,?,?,?,?,?)"""),
+                          cost_usd, run_id) values(?,?,?,?,?,?,?,?,?,?)"""),
                   (act_id, step, provider, model,
                    json.dumps(result, ensure_ascii=False) if result is not None else None,
-                   error, tokens_in, tokens_out, cost))
+                   error, tokens_in, tokens_out, cost, run_id))
 
 
 def month_spend():
+    """This month's spend on analysis steps."""
     start = dt.datetime.now(dt.timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    since = (start if is_pg() else start.strftime('%Y-%m-%d %H:%M:%S'),)
     with connect() as c:
         r = _one(c, """select coalesce(sum(cost_usd),0) usd, coalesce(sum(input_tokens),0) tokens_in,
                        coalesce(sum(output_tokens),0) tokens_out from steps
-                       where provider not in ('mock','code') and created >= ?""",
-                 (start if is_pg() else start.strftime('%Y-%m-%d %H:%M:%S'),))
+                       where provider not in ('mock','code') and created >= ?""", since)
     return {k: (round(float(v), 6) if k == 'usd' else int(v)) for k, v in r.items()}
 
 

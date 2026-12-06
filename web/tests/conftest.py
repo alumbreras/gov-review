@@ -15,7 +15,8 @@ from pathlib import Path
 #    once, in a mutation test, and the suite wrote into the local PostgreSQL.)
 SENSITIVE = ('DATABASE_URL', 'OPENAI_API_KEY', 'DEEPSEEK_API_KEY', 'OPENROUTER_API_KEY', 'MODEL', 'MODEL_AUDIT',
              'MONTHLY_LIMIT_USD', 'CACHE_MAX_MB', 'PRICE_INPUT_USD_MTOK', 'PRICE_OUTPUT_USD_MTOK',
-             'PRICE_INPUT_USD_MTOK_AUDIT', 'PRICE_OUTPUT_USD_MTOK_AUDIT', 'LOCAL_BASE_URL')
+             'PRICE_INPUT_USD_MTOK_AUDIT', 'PRICE_OUTPUT_USD_MTOK_AUDIT', 'PRICE_WEB_SEARCH_USD_KCALL',
+             'PRESS_ENABLED', 'LOCAL_BASE_URL')
 os.environ['GOV_REVIEW_DOTENV'] = '0'
 os.environ.pop('GOV_REVIEW_TEST_PG', None)
 for _k in SENSITIVE:
