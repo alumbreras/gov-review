@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import db
+import decree_laws
 import explore
 import llm
 import pipeline
@@ -74,7 +75,7 @@ def _act_or_404(id_, version=None):
     a = db.get_act(id_, pipeline.OUTPUT_LANG, version)
     if not a or (version is not None and a['version'] != version):
         raise HTTPException(404)
-    return a
+    return decree_laws.annotate([a])[0]
 
 
 @app.get('/api/status')
@@ -101,7 +102,8 @@ def list_sources():
 def list_acts(priority: str = 'high,medium', source: str = '', level: str = '', jurisdiction: str = '',
               issuer: str = '', q: str = ''):
     pr = [p for p in priority.split(',') if p] if priority != 'all' else None
-    return db.list_acts(pr, source or None, level or None, jurisdiction or None, issuer or None, q.strip() or None)
+    return decree_laws.annotate(db.list_acts(pr, source or None, level or None, jurisdiction or None, issuer or None,
+                                             q.strip() or None))
 
 
 @app.get('/api/acts/{id_}')

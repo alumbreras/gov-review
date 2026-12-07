@@ -45,6 +45,10 @@ web/.venv/bin/python web/migrate_sqlite.py    # optional: bring over an existing
    2D with t-SNE. «Add new acts to the map» embeds what is missing and redraws the map; its cost counts in the
    monthly spend. A search embeds the query (rate-limited per instance, also counted in the spend) and lists the
    closest acts; the query's place on the map is an approximation (next to its closest act).
+8. **Decree-laws** (Spain): a *Real Decreto-ley* is in force from publication, but the Congress must validate or
+   repeal it within 30 days (Constitution, art. 86). The BOE resolutions that publish each decision are linked to
+   their decree-law (`decree_laws.py`, by number and year, no LLM): the list and the act page show «validated»,
+   «repealed» or «no Congress vote found yet», and the resolutions themselves are hidden from the feed.
 
 ## Deploy (Google Cloud Run)
 `scripts/deploy_cloud.sh` deploys the app as a container (`web/Dockerfile`) on Cloud Run, with its own Cloud SQL
@@ -91,6 +95,7 @@ For local acts the model sees the council's name, which may reveal who governs.
 - `db.py`: storage (acts, steps, reviews). PostgreSQL when `DATABASE_URL` is set; otherwise SQLite in
   `data/gov.db`, so a fresh clone runs with no database server. `migrate_sqlite.py` copies an existing SQLite
   store into PostgreSQL (idempotent).
+- `decree_laws.py` + `static/decree.js`: parliamentary status of decree-laws (item 8 above).
 - `/viewer/`: the pilot's hand-written briefs, only if `laws/viewer/` exists locally (not in the public repo).
 
 ## Limits of this version

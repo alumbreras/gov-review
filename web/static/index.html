@@ -95,7 +95,7 @@ details>summary{cursor:pointer;font-weight:600}
 
 <dialog id="dlg"><form method="dialog" id="dlgform"></form></dialog>
 
-<script src="/static/explore.js"></script><script>
+<script src="/static/explore.js"></script><script src="/static/decree.js"></script><script>
 // ---------- i18n ----------
 // Every user-facing string lives in I18N. Add a language by adding a block with the same keys.
 const I18N={
@@ -291,7 +291,7 @@ async function feed(){
       const stage=a.stage?`<span class="chip c-unk">${esc(a.stage)}</span>`:'';
       const file=a.file_title&&a.level==='local'?`<span class="muted">${esc(a.file_title)}</span>`:'';
       h+=`<div class="row"><div><h3><a href="#/a/${esc(a.id)}">${esc(a.title)}</a></h3>
-        <div class="sub"><span class="chip c-${esc(a.priority)}">${esc(a.act_type||'?')}</span><span>${esc(a.issuer||a.department)}</span>${stage}${file}${st}${rv}${a.cost_usd?`<span>${usd(a.cost_usd)}</span>`:''}</div></div>
+        <div class="sub"><span class="chip c-${esc(a.priority)}">${esc(a.act_type||'?')}</span><span>${esc(a.issuer||a.department)}</span>${dlChip(a)}${stage}${file}${st}${rv}${a.cost_usd?`<span>${usd(a.cost_usd)}</span>`:''}</div></div>
         <div class="acts">${done||busy?`<a class="btn" href="#/a/${esc(a.id)}">${esc(L.view)}</a>`:`<button class="play primary" data-id="${esc(a.id)}" aria-label="${esc(L.analyzeAria)}: ${esc(a.title)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>${esc(L.analyze)}</button>`}</div></div>`;
     }
     if(open)h+='</div>';
@@ -394,7 +394,7 @@ async function actPage(id){
   const ex=a.extra||{};
   const link=(u,t,title)=>`<a href="${esc(u)}" target="_blank" rel="noopener"${title?` title="${esc(title)}"`:''}>${esc(t)}</a>`;
   let h=`<p style="margin:0 0 10px"><a href="#/">${esc(L.back)}</a></p>
-  <div class="card stack"><div class="sub" style="margin:0"><span class="chip c-${esc(a.priority)}">${esc(a.act_type)}</span><span>${esc(a.issuer||a.department)}</span>${a.stage?`<span class="chip c-unk">${esc(a.stage)}</span>`:''}<span>${esc(longDate(a.pub_date))}</span>${link(a.url_html,L.officialText)}${a.url_pdf&&a.url_pdf!==a.url_html?link(a.url_pdf,'PDF ↗'):''}${a.eli?link(a.eli,'ELI ↗',L.eliTitle):''}${ex.cido_file_url?link(ex.cido_file_url,L.file+' ↗'):''}</div>${a.file_title?`<p class="small muted" style="margin:6px 0 0">${esc(L.file)}: ${esc(a.file_title)}</p>`:''}${ex.has_text==='N'?`<p class="small" style="margin:6px 0 0">${esc(L.noTextNotice)}</p>`:''}
+  <div class="card stack"><div class="sub" style="margin:0"><span class="chip c-${esc(a.priority)}">${esc(a.act_type)}</span><span>${esc(a.issuer||a.department)}</span>${a.stage?`<span class="chip c-unk">${esc(a.stage)}</span>`:''}<span>${esc(longDate(a.pub_date))}</span>${link(a.url_html,L.officialText)}${a.url_pdf&&a.url_pdf!==a.url_html?link(a.url_pdf,'PDF ↗'):''}${a.eli?link(a.eli,'ELI ↗',L.eliTitle):''}${ex.cido_file_url?link(ex.cido_file_url,L.file+' ↗'):''}</div>${a.file_title?`<p class="small muted" style="margin:6px 0 0">${esc(L.file)}: ${esc(a.file_title)}</p>`:''}${ex.has_text==='N'?`<p class="small" style="margin:6px 0 0">${esc(L.noTextNotice)}</p>`:''}${dlBox(a)}
    <h1 style="font-size:22px">${esc(a.title)}</h1>
    ${mock?`<div class="callout"><b>${esc(L.mockCallout)}</b> ${esc(L.mockCalloutNote)}</div>`:''}
    <div class="steps">${tile('facts')}${tile('press')}${tile('synthesis')}${tile('analysis')}${tile('audit')}</div>

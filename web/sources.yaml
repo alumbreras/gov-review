@@ -31,6 +31,8 @@ sources:
       sections: ['1']
     priority:
       - {field: origin, not_in: [Estatal], priority: hidden}     # regional laws republished in the BOE
+      # Congress decisions on a decree-law: shown on the decree's page (decree_laws.py), not as acts of their own
+      - {field: title, regex: 'acuerdo de (convalidación|derogación)\b[^.]{0,80}? del real decreto-ley', priority: hidden}
       - {field: title, regex: '^corrección de errores', priority: low}
       - {field: act_type, in: [Ley Orgánica, Ley, Real Decreto-ley, Real Decreto Legislativo], priority: high}
       - {field: act_type, in: [Real Decreto], priority: medium}
