@@ -13,10 +13,10 @@ import threading
 import time
 from collections import deque
 
-import formulas
 import numpy as np
 
 import db
+import formulas
 import llm
 
 BATCH = 256                 # texts per embeddings call

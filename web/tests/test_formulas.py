@@ -1,10 +1,10 @@
 """Legal boilerplate stripped from titles before embedding (formulas.yaml): rules per language/source, loud errors
 on a broken rule, and the explorer actually embedding the stripped text."""
-import formulas
 import pytest
 
 import db
 import explore
+import formulas
 from conftest import make_act
 
 BOE = ('Real Decreto 1002/2026, de 18 de noviembre, por el que se regula la concesión directa de subvenciones '
