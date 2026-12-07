@@ -13,6 +13,7 @@ import threading
 import time
 from collections import deque
 
+import formulas
 import numpy as np
 
 import db
@@ -51,8 +52,10 @@ def _unpack(s):
 
 
 def text_of(a):
-    """What represents an act: its title, and its official subject terms if any."""
-    title, subjects = (a.get('title') or '').strip(), a.get('subjects')
+    """What represents an act: its title without legal boilerplate (formulas.yaml), and its official subject terms if
+    any. The boilerplate («Real Decreto N/2026, de…», «Aprovació inicial de l'expedient…») grouped acts by genre,
+    not topic (experiment of 2026-12-07, issue #27)."""
+    title, subjects = formulas.strip((a.get('title') or '').strip(), a), a.get('subjects')
     if isinstance(subjects, str):
         subjects = json.loads(subjects or '[]')
     terms = [s for s in subjects or [] if isinstance(s, str) and s.strip()]
@@ -62,7 +65,7 @@ def text_of(a):
 def pending(model):
     """(act id, text) of acts with no embedding for this model, or whose text changed since."""
     with db.connect() as c:
-        acts = db._all(c, 'select id, title, subjects from acts')
+        acts = db._all(c, f"select id, title, subjects, {', '.join(formulas.FIELDS)} from acts")
         have = {r['act_id']: r['text_hash'] for r in db._all(c, 'select act_id, text_hash from embeddings '
                                                                  'where model=?', (model,))}
     todo = [(a['id'], text_of(a)) for a in acts]

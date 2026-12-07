@@ -132,7 +132,8 @@ that cannot measure must abort, never report zero.
 - `web/`: local web app v0.2 (FastAPI + PostgreSQL, or SQLite with no `DATABASE_URL`). Reads BOE, DOGC and
   Catalan local regulations (sources in `web/sources.yaml`, adapters in `web/sources/`) and analyses on demand
   with an LLM; see `web/README.md`. `web/explore.py` + `web/static/explore.js`: map and search of acts by topic
-  (embeddings).
+  (embeddings); `web/formulas.yaml` + `web/formulas.py`: boilerplate stripped from titles before embedding, per
+  language, source or act type.
   Own venv in `web/.venv/`. Keys only in `web/.env` (never committed); never read them or copy them from other projects.
   Tests in `web/tests/`; dev tools in `web/requirements-dev.txt`.
 - `scripts/ci.sh`: local CI (P3). `scripts/check_file_size.py`: file-size ratchet.

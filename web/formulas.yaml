@@ -1,0 +1,64 @@
+# Boilerplate removed from act titles before they are embedded for the explorer (map and search). The stored and
+# displayed title never changes. Without this, «Real Decreto 1002/2026, de 18 de noviembre, por el que se…» and
+# «Aprovació inicial de l'expedient núm. 12/2026…» group acts by their genre, not their topic (experiment of
+# 2026-12-07 on 157 acts, issue #27: same-topic neighbours 0.67 → 0.72, cross-language 0.56 → 0.64).
+#
+# Adapting it to a new country, language, source or act type = adding rules here. Each rule:
+#   regex: a Python regular expression, case-insensitive, replaced by a space.
+#   when:  optional; act fields (lang, source, jurisdiction, level, act_type…) and the values it applies to.
+#          Every field listed must match. No «when»: the rule applies to every act.
+# Rules run in order. «define» holds shared pieces, used in a regex as ${name} (a lone $ is a normal regex $).
+# Values in «when» are strings: quote ones YAML would read otherwise ('no', 'yes', '1').
+# Numbers that carry topic («Agenda 2030», «25 pisos») stay: only official, file and date numbers go.
+# If nothing is left after removing, the original title is kept. Editing this file re-embeds only the acts
+# whose text changes (paid: about $0.002 for the whole base with text-embedding-3-small).
+# Values are the sources' own wording (Spanish, Catalan…): they are data, not code.
+
+define:
+  months_es: (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)
+  months_ca: (?:gener|febrer|març|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)
+  genres_es: (?:real decreto-ley|real decreto legislativo|real decreto|ley orgánica|ley|orden|resolución|decreto-ley|decreto ley|decreto legislativo|decreto|acuerdo|instrucción|circular|anuncio|edicto)
+  genres_ca: (?:edicte|anunci|resolució|ordre|decret llei|decret legislatiu|decret|llei|acord)
+  number: '(?:n\.?º\s*)?[\w/.-]*\d[\w/.-]*'     # an official number: 1002/2026, HAC/12/2026, 3/2026
+  apos: "['’]"                                 # straight or typographic apostrophe
+
+rules:
+  # --- Spanish (BOE, DOGC in Spanish) ---
+  # The kind of act only when an official number or a date follows: «Ley de Industria» keeps its words.
+  - when: {lang: [es]}
+    regex: '^${genres_es}\s+${number},?\s*'
+  - when: {lang: [es]}
+    regex: '^${genres_es}\s+(?=de \d+ de ${months_es})'
+  - when: {lang: [es]}
+    regex: '\bde \d+ de ${months_es}(?: de \d{4})?,?\s*'
+  - when: {lang: [es]}
+    regex: '\b(?:del|de la) (?-i:[A-ZÁÉÍÓÚ])[^,]*?,\s*(?=por)'        # issuer before «por el que» (capital initial)
+  - when: {lang: [es]}
+    regex: '\bpor (?:el|la|los|las) que se (?:aprueban?|regulan?|modifican?|establecen?|ordenan?|crean?|convocan?|desarrollan?)\b'
+  - when: {lang: [es]}
+    regex: '\baprobación(?: (?:inicial|definitiva|provisional))?(?: del?| de la| de los| de las)?\b\s*'
+  - when: {lang: [es]}
+    regex: '\banuncio(?: (?:sobre|de))?\b\s*'
+  - when: {lang: [es]}
+    regex: '\b(?:el )?expediente(?:\s+(?:núm\.?|número|n\.º)\s*[\d/.-]+)?(?:\s+de\b)?'
+
+  # --- Catalan (CIDO local notices) ---
+  - when: {lang: [ca]}
+    regex: '^${genres_ca}\s+${number},?\s*'
+  - when: {lang: [ca]}
+    regex: '^${genres_ca}\s+(?=de \d+ (?:de |d${apos})${months_ca})'
+  - when: {lang: [ca]}
+    regex: '\bde \d+ (?:de |d${apos})${months_ca}(?: de \d{4})?,?\s*'
+  - when: {lang: [ca]}
+    regex: '\b(?:per (?:la|el|les|els)|pel|pels) (?:qual|quals|que) (?:s${apos}|es |se )\s*\w+'
+  - when: {lang: [ca]}
+    regex: '\baprovació(?: (?:inicial|definitiva|provisional))?(?: de(?:l| la| les| l${apos}| els)?)?\b\s*'
+  - when: {lang: [ca]}
+    regex: '\banunci(?: (?:sobre|de|d${apos}))?\b\s*'
+  - when: {lang: [ca]}
+    regex: '\b(?:l${apos})?expedient(?:\s+(?:núm\.?|número|n\.º)\s*[\d/.-]+)?(?:\s+de\b)?'
+
+  # --- Any language: file and official numbers (not plain numbers: «2030», «25 pisos» are topic) ---
+  - regex: '\(?\bexp(?:\.|edient|ediente)?\s*(?:núm\.?|n\.º)?\s*[\w/.-]*\d[\w/.-]*\)?'
+  - regex: '\b(?:núm\.?|número|n\.º)\s*[\d/.-]+'
+  - regex: '\b\d+[/.-]\d+\b'

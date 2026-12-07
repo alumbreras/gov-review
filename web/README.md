@@ -39,7 +39,8 @@ web/.venv/bin/python web/migrate_sqlite.py    # optional: bring over an existing
    through a regional edition, so the synthesis would compare unequal evidence. Only a synthesis that names no
    outlet or party reaches the analysis step. `web/media.yaml` is public and open to corrections.
 7. **Explore** (`#/explore`): every act on a map by topic, and search by topic. One embedding per act: its title
-   plus the official subject terms where the source gives them (OpenAI `EMBED_MODEL`, 512 dimensions,
+   without legal boilerplate («Real Decreto N/2026, de…», «Aprovació inicial de l'expedient…»; rules per language,
+   source or act type in `web/formulas.yaml`) plus the official subject terms where the source gives them (OpenAI `EMBED_MODEL`, 512 dimensions,
    `PRICE_EMBED_USD_MTOK`; vectors are stored per model, so models can be compared on the same acts), laid out in
    2D with t-SNE. «Add new acts to the map» embeds what is missing and redraws the map; its cost counts in the
    monthly spend. A search embeds the query (rate-limited per instance, also counted in the spend) and lists the
